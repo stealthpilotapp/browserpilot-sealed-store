@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 608 300" width="608" height="300" role="img" aria-label="Two halves of one key: your half on your Macs, our half on our server; the profile data opens only in our app on your Mac, where both meet">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .t1 { fill: #1f2328; font-size: 21px; font-weight: 600; }
+    .t2 { fill: #59636e; font-size: 16px; }
+    .status { fill: #1a7f37; font-size: 18px; font-weight: 600; }
+  </style>
+  <rect width="608" height="300" fill="#ffffff"/>
+  <text class="t2" x="304" y="28" text-anchor="middle">cookies · logins · site storage</text>
+  <rect x="4" y="56" width="186" height="176" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <path d="M97 74 a26 26 0 0 0 0 52 z" fill="#f0460e"/>
+  <text class="t1" x="97" y="158" text-anchor="middle">Your half</text>
+  <text class="t2" x="97" y="184" text-anchor="middle">on your Macs</text>
+  <text class="t2" x="97" y="210" text-anchor="middle">in your Keychain</text>
+  <rect x="418" y="56" width="186" height="176" rx="12" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+  <path d="M511 74 a26 26 0 0 1 0 52 z" fill="#f0460e"/>
+  <text class="t1" x="511" y="158" text-anchor="middle">Our half</text>
+  <text class="t2" x="511" y="184" text-anchor="middle">on our server</text>
+  <text class="t2" x="511" y="210" text-anchor="middle">given to our app</text>
+  <path d="M190 144 H252" stroke="#1f2328" stroke-width="2.5" fill="none"/>
+  <path d="M356 144 H418" stroke="#1f2328" stroke-width="2.5" fill="none"/>
+  <circle cx="304" cy="144" r="52" fill="#ffffff" stroke="#1a7f37" stroke-width="2"/>
+  <path d="M300 134 v-12 a13 13 0 0 1 26 0 v4" fill="none" stroke="#1a7f37" stroke-width="4" stroke-linecap="round"/>
+  <rect x="284" y="138" width="40" height="30" rx="6" fill="#1a7f37"/>
+  <text class="t1" x="304" y="262" text-anchor="middle">Your profile data</text>
+  <text class="status" x="304" y="286" text-anchor="middle">Opens only in our app on your Mac</text>
+</svg>

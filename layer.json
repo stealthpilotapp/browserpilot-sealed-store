@@ -1,0 +1,11 @@
+{
+  "name": "sealed",
+  "version": "0.29.4",
+  "requires": "0.28.0",
+  "format": { "write": 1, "read": [1] },
+  "hs": 1,
+  "networkLock": true,
+  "networkFront": true,
+  "trafficCounter": true,
+  "recipes": ["27.0", "27.2", "27.3"]
+}

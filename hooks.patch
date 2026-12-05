@@ -1,0 +1,3322 @@
+--- a/Source/WebCore/Configurations/WebCore.xcconfig
++++ b/Source/WebCore/Configurations/WebCore.xcconfig
+@@ -64,7 +64,8 @@ FRAMEWORK_SEARCH_PATHS[sdk=macosx*] = $(WK_QUOTED_OVERRIDE_FRAMEWORKS_DIR);
+ 
+ SYSTEM_FRAMEWORK_SEARCH_PATHS = $(inherited) $(WK_PRIVATE_SDK_DIR)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks $(SDK_DIR)$(SYSTEM_LIBRARY_DIR)/Frameworks;
+ 
+-HEADER_SEARCH_PATHS = /usr/include/libxslt /usr/include/libxml2 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore $(BUILT_PRODUCTS_DIR)$(WK_LIBRARY_HEADERS_FOLDER_PATH) $(WEBKITADDITIONS_HEADER_SEARCH_PATHS) $(ANGLE_HEADER_SEARCH_PATHS) $(LIBWEBRTC_HEADER_SEARCH_PATHS) $(LIBWEBM_HEADER_SEARCH_PATHS) $(HEADER_SEARCH_PATHS) $(SRCROOT);
++// BrowserPilot: <bp/BPSealedABI.h>, the sealed layer's one header, where the engine build puts it.
++HEADER_SEARCH_PATHS = /usr/include/libxslt /usr/include/libxml2 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore $(BUILT_PRODUCTS_DIR)$(WK_LIBRARY_HEADERS_FOLDER_PATH) $(WEBKITADDITIONS_HEADER_SEARCH_PATHS) $(ANGLE_HEADER_SEARCH_PATHS) $(LIBWEBRTC_HEADER_SEARCH_PATHS) $(LIBWEBM_HEADER_SEARCH_PATHS) $(HEADER_SEARCH_PATHS) $(SRCROOT) $(BUILT_PRODUCTS_DIR)/../BPSeal/include;
+ SYSTEM_HEADER_SEARCH_PATHS = $(PROJECT_DIR)/PAL/ThirdParty/dav1d/include $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_HEADERS_FOLDER_PATH) $(inherited);
+ LIBRARY_SEARCH_PATHS = $(WK_PRIVATE_SDK_DIR)/System/Library/PrivateFrameworks/FontServices.framework "$(SDK_DIR)$(WEBCORE_LIBRARY_DIR)" $(SDK_DIR)$(WK_LIBRARY_INSTALL_PATH) "$(SDKROOT)/usr/lib/swift" $(inherited);
+ 
+@@ -174,7 +175,11 @@ WEBCORE_ALLOWABLE_CLIENTS = $(WEBCORE_ALLOWABLE_CLIENTS_$(WK_NOT_$(ENABLE_LIBFUZ
+ WEBCORE_ALLOWABLE_CLIENTS_YES = -allowable_client WebCoreTestSupport -allowable_client WebKitLegacy -allowable_client WebKit -allowable_client TestIPC -allowable_client TestWebKitAPI -allowable_client TestWebKitAPIPlugIn -allowable_client DumpRenderTree -allowable_client WebKitTestRunner $(WEBCORE_ALLOWABLE_CLIENTS_PLATFORM_$(WK_COCOA_TOUCH));
+ WEBCORE_ALLOWABLE_CLIENTS_PLATFORM_cocoatouch = -allowable_client iTunesU -allowable_client Casablanca -allowable_client Remote -allowable_client TVBooks;
+ 
+-OTHER_LDFLAGS = $(inherited) $(OTHER_LDFLAGS_SHARED_CACHE) $(JSC_SEC_LD_FLAGS) -weak-lxslt -lsqlite3 -lobjc $(WEBCORE_ALLOWABLE_CLIENTS) -force_load $(BUILT_PRODUCTS_DIR)/libPAL.a -lswiftCore -framework CFNetwork -framework CoreAudio -framework CoreGraphics -framework CoreText -framework Foundation -framework IOSurface -framework ImageIO -framework Metal -framework Network -lFontParser $(OTHER_LDFLAGS_PLATFORM_$(WK_PLATFORM_NAME)) $(WK_ANGLE_LDFLAGS) $(WK_WEBGPU_LDFLAGS) $(WK_APPKIT_LDFLAGS) $(WK_APPSUPPORT_LDFLAGS) $(WK_AUDIO_UNIT_LDFLAGS) $(WK_CARBON_LDFLAGS) $(WK_CORE_UI_LDFLAGS) $(WK_DATA_DETECTORS_CORE_LDFLAGS) $(WK_GRAPHICS_SERVICES_LDFLAGS) $(WK_IOSURFACE_ACCELERATOR_LDFLAGS) $(WK_LIBWEBRTC_LDFLAGS) $(WK_MOBILE_CORE_SERVICES_LDFLAGS) $(WK_MOBILE_GESTALT_LDFLAGS) $(WK_NETWORK_EXTENSION_LDFLAGS) $(WK_SYSTEM_CONFIGURATION_LDFLAGS) $(WK_CORE_IMAGE_LDFLAGS) $(WK_URL_FORMATTING_LDFLAGS) $(WK_UNIFORM_TYPE_IDENTIFIERS_LDFLAGS) $(SOURCE_VERSION_LDFLAGS) $(WK_PGO_USE_LDFLAGS) $(WK_PGO_GEN_FLAGS) $(WK_NO_STATIC_INITIALIZERS) $(WK_DEBUG_LDFLAGS) $(LLVM_PROFILE_GENERATION_OTHER_LD_FLAGS);
++// BrowserPilot: the sealed layer's core (libBPSealedCore.a, built before WebCore), whole, so every bp_sealed_ function is
++// WebCore's export whether WebCore calls it or not: WebKit calls them, and the profile process finds
++// BPSealedStoreWriteFile and BPSealedStoreReadFile with dlsym. WebCore links with an unexport list only
++// (WebCore.unexp), which names none of them.
++OTHER_LDFLAGS = $(inherited) $(OTHER_LDFLAGS_SHARED_CACHE) $(JSC_SEC_LD_FLAGS) -weak-lxslt -lsqlite3 -lobjc $(WEBCORE_ALLOWABLE_CLIENTS) -force_load $(BUILT_PRODUCTS_DIR)/libPAL.a -force_load $(BUILT_PRODUCTS_DIR)/../BPSeal/libBPSealedCore.a -lswiftCore -framework CFNetwork -framework CoreAudio -framework CoreGraphics -framework CoreText -framework Foundation -framework IOSurface -framework ImageIO -framework Metal -framework Network -lFontParser $(OTHER_LDFLAGS_PLATFORM_$(WK_PLATFORM_NAME)) $(WK_ANGLE_LDFLAGS) $(WK_WEBGPU_LDFLAGS) $(WK_APPKIT_LDFLAGS) $(WK_APPSUPPORT_LDFLAGS) $(WK_AUDIO_UNIT_LDFLAGS) $(WK_CARBON_LDFLAGS) $(WK_CORE_UI_LDFLAGS) $(WK_DATA_DETECTORS_CORE_LDFLAGS) $(WK_GRAPHICS_SERVICES_LDFLAGS) $(WK_IOSURFACE_ACCELERATOR_LDFLAGS) $(WK_LIBWEBRTC_LDFLAGS) $(WK_MOBILE_CORE_SERVICES_LDFLAGS) $(WK_MOBILE_GESTALT_LDFLAGS) $(WK_NETWORK_EXTENSION_LDFLAGS) $(WK_SYSTEM_CONFIGURATION_LDFLAGS) $(WK_CORE_IMAGE_LDFLAGS) $(WK_URL_FORMATTING_LDFLAGS) $(WK_UNIFORM_TYPE_IDENTIFIERS_LDFLAGS) $(SOURCE_VERSION_LDFLAGS) $(WK_PGO_USE_LDFLAGS) $(WK_PGO_GEN_FLAGS) $(WK_NO_STATIC_INITIALIZERS) $(WK_DEBUG_LDFLAGS) $(LLVM_PROFILE_GENERATION_OTHER_LD_FLAGS);
+ 
+ OTHER_LDFLAGS_PLATFORM_macosx = -sub_library libobjc $(WK_PGO_USE_LDFLAGS) $(WK_PGO_GEN_FLAGS);
+ 
+--- a/Source/WebCore/Modules/filesystem/FileSystemFileHandle.cpp
++++ b/Source/WebCore/Modules/filesystem/FileSystemFileHandle.cpp
+@@ -39,6 +39,7 @@
+ #include "JSFileSystemSyncAccessHandle.h"
+ #include "JSFileSystemWritableFileStream.h"
+ #include "WorkerFileSystemStorageConnection.h"
++#include "bp/OPFSFile.h"
+ #include <wtf/TZoneMallocInlines.h>
+ 
+ namespace WebCore {
+@@ -109,7 +110,7 @@ void FileSystemFileHandle::createSyncAccessHandle(DOMPromiseDeferred<IDLInterfac
+                 return promise.reject(Exception { ExceptionCode::InvalidStateError, "Context has stopped"_s });
+             }
+ 
+-            promise.resolve(FileSystemSyncAccessHandle::create(*context, protectedThis.get(), info.identifier, WTF::move(info.file), info.capacity));
++            promise.resolve(FileSystemSyncAccessHandle::create(*context, protectedThis.get(), info.identifier, makeUnique<BP::OPFSFile>(WTF::move(info.file), WTF::move(info.sealedKey)), info.capacity));
+         });
+     });
+ }
+--- a/Source/WebCore/Modules/filesystem/FileSystemStorageConnection.h
++++ b/Source/WebCore/Modules/filesystem/FileSystemStorageConnection.h
+@@ -61,7 +61,8 @@ public:
+         FileSystemSyncAccessHandleIdentifier identifier;
+         FileSystem::FileHandle file;
+         uint64_t capacity { 0 };
+-        SyncAccessHandleInfo isolatedCopy() && { return { identifier, WTF::move(file), capacity }; }
++        Vector<uint8_t> sealedKey;
++        SyncAccessHandleInfo isolatedCopy() && { return { identifier, WTF::move(file), capacity, WTF::move(sealedKey) }; }
+     };
+     using GetAccessHandleCallback = CompletionHandler<void(ExceptionOr<SyncAccessHandleInfo>&&)>;
+     using VoidCallback = CompletionHandler<void(ExceptionOr<void>&&)>;
+--- a/Source/WebCore/Modules/filesystem/FileSystemSyncAccessHandle.cpp
++++ b/Source/WebCore/Modules/filesystem/FileSystemSyncAccessHandle.cpp
+@@ -29,25 +29,26 @@
+ #include "BufferSource.h"
+ #include "FileSystemFileHandle.h"
+ #include "JSDOMPromiseDeferred.h"
++#include "bp/OPFSFile.h"
+ #include <wtf/CompletionHandler.h>
+ 
+ namespace WebCore {
+ 
+-Ref<FileSystemSyncAccessHandle> FileSystemSyncAccessHandle::create(ScriptExecutionContext& context, FileSystemFileHandle& source, FileSystemSyncAccessHandleIdentifier identifier, FileSystem::FileHandle&& file, uint64_t capacity)
++Ref<FileSystemSyncAccessHandle> FileSystemSyncAccessHandle::create(ScriptExecutionContext& context, FileSystemFileHandle& source, FileSystemSyncAccessHandleIdentifier identifier, std::unique_ptr<BP::OPFSFile>&& file, uint64_t capacity)
+ {
+     auto handle = adoptRef(*new FileSystemSyncAccessHandle(context, source, identifier, WTF::move(file), capacity));
+     handle->suspendIfNeeded();
+     return handle;
+ }
+ 
+-FileSystemSyncAccessHandle::FileSystemSyncAccessHandle(ScriptExecutionContext& context, FileSystemFileHandle& source, FileSystemSyncAccessHandleIdentifier identifier, FileSystem::FileHandle&& file, uint64_t capacity)
++FileSystemSyncAccessHandle::FileSystemSyncAccessHandle(ScriptExecutionContext& context, FileSystemFileHandle& source, FileSystemSyncAccessHandleIdentifier identifier, std::unique_ptr<BP::OPFSFile>&& file, uint64_t capacity)
+     : ActiveDOMObject(&context)
+     , m_source(source)
+     , m_identifier(identifier)
+     , m_file(WTF::move(file))
+     , m_capacity(capacity)
+ {
+-    ASSERT(m_file);
++    ASSERT(m_file && *m_file);
+ 
+     m_source->registerSyncAccessHandle(m_identifier, *this);
+ }
+@@ -64,20 +65,20 @@ ExceptionOr<void> FileSystemSyncAccessHandle::truncate(unsigned long long size)
+     if (m_isClosed)
+         return Exception { ExceptionCode::InvalidStateError, "AccessHandle is closed"_s };
+ 
+-    auto oldSize = m_file.size();
++    auto oldSize = m_file->size();
+     if (!oldSize)
+         return Exception { ExceptionCode::InvalidStateError, "Failed to get current size"_s };
+ 
+     if (size > *oldSize && !requestSpaceForNewSize(size))
+         return Exception { ExceptionCode::QuotaExceededError };
+ 
+-    auto oldOffset = m_file.seek(0, FileSystem::FileSeekOrigin::Current);
++    auto oldOffset = m_file->seek(0, FileSystem::FileSeekOrigin::Current);
+     if (!oldOffset)
+         return Exception { ExceptionCode::InvalidStateError, "Failed to get current offset"_s };
+ 
+-    if (m_file.truncate(size)) {
++    if (m_file->truncate(size)) {
+         if (*oldOffset > size)
+-            m_file.seek(size, FileSystem::FileSeekOrigin::Beginning);
++            m_file->seek(size, FileSystem::FileSeekOrigin::Beginning);
+ 
+         return { };
+     }
+@@ -90,7 +91,7 @@ ExceptionOr<unsigned long long> FileSystemSyncAccessHandle::getSize()
+     if (m_isClosed)
+         return Exception { ExceptionCode::InvalidStateError, "AccessHandle is closed"_s };
+ 
+-    auto result = m_file.size();
++    auto result = m_file->size();
+     return result ? ExceptionOr<unsigned long long> { result.value() } : Exception { ExceptionCode::InvalidStateError, "Failed to get file size"_s };
+ }
+ 
+@@ -99,7 +100,7 @@ ExceptionOr<void> FileSystemSyncAccessHandle::flush()
+     if (m_isClosed)
+         return Exception { ExceptionCode::InvalidStateError, "AccessHandle is closed"_s };
+ 
+-    bool succeeded = m_file.flush();
++    bool succeeded = m_file->flush();
+     return succeeded ? ExceptionOr<void> { } : Exception { ExceptionCode::InvalidStateError, "Failed to flush file"_s };
+ }
+ 
+@@ -118,8 +119,8 @@ void FileSystemSyncAccessHandle::closeInternal(ShouldNotifyBackend shouldNotifyB
+         return;
+ 
+     m_isClosed = true;
+-    ASSERT(m_file);
+-    m_file = { };
++    ASSERT(m_file && *m_file);
++    m_file = nullptr;
+ 
+     if (shouldNotifyBackend == ShouldNotifyBackend::Yes)
+         m_source->closeSyncAccessHandle(m_identifier);
+@@ -131,12 +132,12 @@ ExceptionOr<unsigned long long> FileSystemSyncAccessHandle::read(BufferSource&&
+         return Exception { ExceptionCode::InvalidStateError, "AccessHandle is closed"_s };
+ 
+     if (options.at) {
+-        auto result = m_file.seek(options.at.value(), FileSystem::FileSeekOrigin::Beginning);
++        auto result = m_file->seek(options.at.value(), FileSystem::FileSeekOrigin::Beginning);
+         if (!result)
+             return Exception { ExceptionCode::InvalidStateError, "Failed to read at offset"_s };
+     }
+ 
+-    auto result = m_file.read(buffer.mutableSpan());
++    auto result = m_file->read(buffer.mutableSpan());
+     if (!result)
+         return Exception { ExceptionCode::InvalidStateError, "Failed to read from file"_s };
+ 
+@@ -149,11 +150,11 @@ ExceptionOr<unsigned long long> FileSystemSyncAccessHandle::write(BufferSource&&
+         return Exception { ExceptionCode::InvalidStateError, "AccessHandle is closed"_s };
+ 
+     if (options.at) {
+-        auto result = m_file.seek(options.at.value(), FileSystem::FileSeekOrigin::Beginning);
++        auto result = m_file->seek(options.at.value(), FileSystem::FileSeekOrigin::Beginning);
+         if (!result)
+             return Exception { ExceptionCode::InvalidStateError, "Failed to write at offset"_s };
+     } else {
+-        auto result = m_file.seek(0, FileSystem::FileSeekOrigin::Current);
++        auto result = m_file->seek(0, FileSystem::FileSeekOrigin::Current);
+         if (!result)
+             return Exception { ExceptionCode::InvalidStateError, "Failed to get offset"_s };
+         options.at = *result;
+@@ -162,7 +163,7 @@ ExceptionOr<unsigned long long> FileSystemSyncAccessHandle::write(BufferSource&&
+     if (!requestSpaceForWrite(*options.at, buffer.byteLength()))
+         return Exception { ExceptionCode::QuotaExceededError };
+ 
+-    auto result = m_file.write(buffer.span());
++    auto result = m_file->write(buffer.span());
+     if (!result)
+         return Exception { ExceptionCode::InvalidStateError, "Failed to write to file"_s };
+ 
+--- a/Source/WebCore/Modules/filesystem/FileSystemSyncAccessHandle.h
++++ b/Source/WebCore/Modules/filesystem/FileSystemSyncAccessHandle.h
+@@ -35,6 +35,10 @@
+ #include <wtf/RefCountedAndCanMakeWeakPtr.h>
+ #include <wtf/WeakPtr.h>
+ 
++namespace BP {
++class OPFSFile;
++}
++
+ namespace WebCore {
+ 
+ class FileSystemFileHandle;
+@@ -50,7 +54,7 @@ public:
+         std::optional<unsigned long long> at;
+     };
+ 
+-    static Ref<FileSystemSyncAccessHandle> create(ScriptExecutionContext&, FileSystemFileHandle&, FileSystemSyncAccessHandleIdentifier, FileSystem::FileHandle&&, uint64_t capacity);
++    static Ref<FileSystemSyncAccessHandle> create(ScriptExecutionContext&, FileSystemFileHandle&, FileSystemSyncAccessHandleIdentifier, std::unique_ptr<BP::OPFSFile>&&, uint64_t capacity);
+     ~FileSystemSyncAccessHandle();
+ 
+     ExceptionOr<void> truncate(unsigned long long size);
+@@ -62,7 +66,7 @@ public:
+     void invalidate();
+ 
+ private:
+-    FileSystemSyncAccessHandle(ScriptExecutionContext&, FileSystemFileHandle&, FileSystemSyncAccessHandleIdentifier, FileSystem::FileHandle&&, uint64_t capacity);
++    FileSystemSyncAccessHandle(ScriptExecutionContext&, FileSystemFileHandle&, FileSystemSyncAccessHandleIdentifier, std::unique_ptr<BP::OPFSFile>&&, uint64_t capacity);
+     using CloseCallback = CompletionHandler<void(ExceptionOr<void>&&)>;
+     enum class ShouldNotifyBackend : bool { No, Yes };
+     void closeInternal(ShouldNotifyBackend);
+@@ -74,7 +78,7 @@ private:
+ 
+     const Ref<FileSystemFileHandle> m_source;
+     FileSystemSyncAccessHandleIdentifier m_identifier;
+-    FileSystem::FileHandle m_file;
++    std::unique_ptr<BP::OPFSFile> m_file;
+     bool m_isClosed { false };
+     uint64_t m_capacity;
+ };
+--- a/Source/WebCore/Modules/indexeddb/server/SQLiteIDBBackingStore.cpp
++++ b/Source/WebCore/Modules/indexeddb/server/SQLiteIDBBackingStore.cpp
+@@ -46,6 +46,7 @@
+ #include "SQLiteStatement.h"
+ #include "SQLiteTransaction.h"
+ #include "ThreadSafeDataBuffer.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <JavaScriptCore/AuxiliaryBarrierInlines.h>
+ #include <JavaScriptCore/JSCInlines.h>
+ #include <JavaScriptCore/StrongInlines.h>
+@@ -975,6 +976,25 @@ std::optional<IDBDatabaseNameAndVersion> SQLiteIDBBackingStore::databaseNameAndV
+     return IDBDatabaseNameAndVersion { databaseName, *databaseVersion };
+ }
+ 
++// A sealed store's blob takes its stored name before the records that name it commit (SQLiteIDBTransaction's
++// publishSealedBlobFiles), so a crash or a failed commit leaves bodies no record names. They go as the database opens,
++// before any transaction: a stored blob BlobFiles does not name is removed, every one it names stays.
++static IDBError removeUnnamedSealedBlobs(SQLiteDatabase& database, const String& directory)
++{
++    if (!BP::SealedFileSystem::holds(directory))
++        return IDBError { };
++    auto statement = database.prepareStatement("SELECT fileName FROM BlobFiles;"_s);
++    if (!statement)
++        return IDBError { ExceptionCode::UnknownError, "Unable to examine Blob filenames in database"_s };
++    Vector<String> named;
++    int result = statement->step();
++    for (; result == SQLITE_ROW; result = statement->step())
++        named.append(statement->columnText(0));
++    if (result != SQLITE_DONE || !BP::SealedFileSystem::keepBlobFiles(directory, named))
++        return IDBError { ExceptionCode::UnknownError, "Unable to delete unused Blob files"_s };
++    return IDBError { };
++}
++
+ IDBError SQLiteIDBBackingStore::getOrEstablishDatabaseInfo(IDBDatabaseInfo& info)
+ {
+     LOG_WITH_STREAM(IndexedDB, stream << "SQLiteIDBBackingStore::getOrEstablishDatabaseInfo - database "_s << m_identifier.databaseName());
+@@ -1036,6 +1056,12 @@ IDBError SQLiteIDBBackingStore::getOrEstablishDatabaseInfo(IDBDatabaseInfo& info
+         return error;
+     }
+ 
++    error = removeUnnamedSealedBlobs(*m_sqliteDB, m_databaseDirectory);
++    if (!error.isNull()) {
++        closeSQLiteDB();
++        return error;
++    }
++
+     error = ensureValidFileSystemHandleRecordsTable();
+     if (!error.isNull()) {
+         closeSQLiteDB();
+@@ -2062,8 +2088,13 @@ IDBError SQLiteIDBBackingStore::addRecord(const IDBResourceIdentifier& transacti
+                 return IDBError { ExceptionCode::UnknownError, "Unable to examine Blob filenames in database"_s };
+             }
+ 
+-            if (result == SQLITE_ROW)
++            if (result == SQLITE_ROW) {
++                // The body is stored already: a sealed store's staged copy lies in the store, outside its quota, until
++                // the next open sweeps it, so it goes now.
++                if (BP::SealedFileSystem::holds(blobFiles[i]))
++                    FileSystem::deleteFile(blobFiles[i]);
+                 continue;
++            }
+         }
+ 
+         // We don't already have a file for this blobURL, so commit our file as a unique filename
+@@ -2980,6 +3011,9 @@ IDBObjectStoreInfo* SQLiteIDBBackingStore::infoForObjectStore(IDBObjectStoreIden
+ void SQLiteIDBBackingStore::deleteBackingStore()
+ {
+     String databasePath = fullDatabasePath();
++    // Its blobs and database stay after a sealed store's last cut, as the passport names them.
++    if (!BP::SealedFileSystem::mayRemove(m_databaseDirectory))
++        return;
+ 
+     LOG_WITH_STREAM(IndexedDB, stream << "SQLiteIDBBackingStore::deleteBackingStore deleting file '"_s << databasePath << "' on disk"_s);
+ 
+--- a/Source/WebCore/Modules/indexeddb/server/SQLiteIDBTransaction.cpp
++++ b/Source/WebCore/Modules/indexeddb/server/SQLiteIDBTransaction.cpp
+@@ -31,6 +31,7 @@
+ #include "SQLiteIDBBackingStore.h"
+ #include "SQLiteIDBCursor.h"
+ #include "SQLiteTransaction.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <wtf/FileSystem.h>
+ #include <wtf/TZoneMallocInlines.h>
+ 
+@@ -72,6 +73,26 @@ IDBError SQLiteIDBTransaction::begin(SQLiteDatabase& database)
+     return IDBError { ExceptionCode::UnknownError, "Could not start SQLite transaction in database backend"_s };
+ }
+ 
++// A sealed store's new blob bodies are immutable files BlobRegistryImpl staged in the store: each takes its stored name,
++// durably, before the records that name it commit, and a failure is the transaction's. A staged blob is
++// only ever published into its own store, and a blob of a sealed store is only ever a staged one.
++static IDBError publishSealedBlobFiles(const String& databaseDirectory, const Vector<std::pair<String, String>>& blobs)
++{
++    Vector<String> published;
++    for (auto& entry : blobs) {
++        auto storedPath = FileSystem::pathByAppendingComponent(databaseDirectory, entry.second);
++        if (!BP::SealedFileSystem::holds(storedPath) && !BP::SealedFileSystem::holds(entry.first))
++            continue;
++        if (!BP::SealedFileSystem::publishStaged(entry.first, storedPath)) {
++            for (auto& path : published)
++                FileSystem::deleteFile(path);
++            return IDBError { ExceptionCode::UnknownError, "Unable to store Blob file"_s };
++        }
++        published.append(WTF::move(storedPath));
++    }
++    return IDBError { };
++}
++
+ IDBError SQLiteIDBTransaction::commit()
+ {
+     LOG(IndexedDB, "SQLiteIDBTransaction::commit");
+@@ -84,6 +105,13 @@ IDBError SQLiteIDBTransaction::commit()
+     if (!m_sqliteTransaction || !m_sqliteTransaction->inProgress())
+         return IDBError { ExceptionCode::UnknownError, "No SQLite transaction in progress to commit"_s };
+ 
++    if (auto error = publishSealedBlobFiles(m_backingStore->databaseDirectory(), m_blobTemporaryAndStoredFilenames); !error.isNull()) {
++        for (auto& entry : m_blobTemporaryAndStoredFilenames)
++            FileSystem::deleteFile(entry.first);
++        m_blobTemporaryAndStoredFilenames.clear();
++        return error;
++    }
++
+     m_sqliteTransaction->commit();
+     if (m_sqliteTransaction->inProgress())
+         return IDBError { ExceptionCode::UnknownError, "Unable to commit SQLite transaction in database backend"_s };
+@@ -101,7 +129,10 @@ void SQLiteIDBTransaction::moveBlobFilesIfNecessary()
+ 
+     String databaseDirectory = m_backingStore->databaseDirectory();
+     for (auto& entry : m_blobTemporaryAndStoredFilenames) {
+-        if (!FileSystem::hardLinkOrCopyFile(entry.first, FileSystem::pathByAppendingComponent(databaseDirectory, entry.second)))
++        auto storedPath = FileSystem::pathByAppendingComponent(databaseDirectory, entry.second);
++        // A sealed store's blob took its stored name before the commit (publishSealedBlobFiles).
++        bool sealed = BP::SealedFileSystem::holds(storedPath) || BP::SealedFileSystem::holds(entry.first);
++        if (!sealed && !FileSystem::hardLinkOrCopyFile(entry.first, storedPath))
+             LOG_ERROR("Failed to link/copy temporary blob file '%s' to location '%s'", entry.first.utf8().legacyCStringPointer(), FileSystem::pathByAppendingComponent(databaseDirectory, entry.second).utf8().legacyCStringPointer());
+ 
+         FileSystem::deleteFile(entry.first);
+--- a/Source/WebCore/Sources.txt
++++ b/Source/WebCore/Sources.txt
+@@ -194,6 +194,7 @@ Modules/filesystem/FileSystemHandle.cpp
+ Modules/filesystem/FileSystemHandleStorageKeepAlive.cpp
+ Modules/filesystem/FileSystemStorageConnection.cpp @cost:3
+ Modules/filesystem/FileSystemSyncAccessHandle.cpp
++Modules/filesystem/bp/OPFSFile.cpp @no-unify
+ Modules/filesystem/FileSystemWritableFileStream.cpp
+ Modules/filesystem/FileSystemWritableFileStreamSink.cpp @cost:3
+ Modules/filesystem/WorkerFileSystemStorageConnection.cpp @cost:3
+@@ -2486,6 +2487,7 @@ platform/EventTrackingRegions.cpp
+ platform/FileChooser.cpp
+ platform/FileMonitor.cpp
+ platform/FileStream.cpp
++platform/bp/SealedFileSystem.cpp @no-unify
+ platform/FixedContainerEdges.cpp
+ platform/FrameRateMonitor.cpp
+ platform/SelectionGeometry.cpp
+--- a/Source/WebCore/WebCore.xcodeproj/project.pbxproj
++++ b/Source/WebCore/WebCore.xcodeproj/project.pbxproj
+@@ -58,6 +58,9 @@
+ /* End PBXAggregateTarget section */
+ 
+ /* Begin PBXBuildFile section */
++		B9E05FF2FBDCA9A2C8FAB82D /* OPFSFile.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B9372F16C5B99BF0F03CD1EC /* OPFSFile.cpp */; };
++		B91B5A5AACCF8F8C2BFE9E56 /* SealedFileSystem.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B90CDCB84E297BDB88980013 /* SealedFileSystem.cpp */; };
++		B93085BD901DAE910D978480 /* SealedFileSystem.h in Headers */ = {isa = PBXBuildFile; fileRef = B93D0403647272BB64129677 /* SealedFileSystem.h */; settings = {ATTRIBUTES = (Private, ); }; };
+ 		0014628B103CD1DE000B20DB /* OriginAccessEntry.h in Headers */ = {isa = PBXBuildFile; fileRef = 00146289103CD1DE000B20DB /* OriginAccessEntry.h */; };
+ 		003F1FEA11E6AB43008258D9 /* UserContentTypes.h in Headers */ = {isa = PBXBuildFile; fileRef = 003F1FE911E6AB43008258D9 /* UserContentTypes.h */; settings = {ATTRIBUTES = (Private, ); }; };
+ 		00B9318813BA8DBA0035A948 /* XMLDocumentParser.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9318213BA867F0035A948 /* XMLDocumentParser.h */; };
+@@ -7787,6 +7790,9 @@
+ /* End PBXCopyFilesBuildPhase section */
+ 
+ /* Begin PBXFileReference section */
++		B9372F16C5B99BF0F03CD1EC /* OPFSFile.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = OPFSFile.cpp; path = Modules/filesystem/bp/OPFSFile.cpp; sourceTree = SOURCE_ROOT; };
++		B90CDCB84E297BDB88980013 /* SealedFileSystem.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SealedFileSystem.cpp; path = platform/bp/SealedFileSystem.cpp; sourceTree = SOURCE_ROOT; };
++		B93D0403647272BB64129677 /* SealedFileSystem.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = SealedFileSystem.h; path = platform/bp/SealedFileSystem.h; sourceTree = SOURCE_ROOT; };
+ 		00146288103CD1DE000B20DB /* OriginAccessEntry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = OriginAccessEntry.cpp; sourceTree = "<group>"; };
+ 		00146289103CD1DE000B20DB /* OriginAccessEntry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = OriginAccessEntry.h; sourceTree = "<group>"; };
+ 		003F1FE911E6AB43008258D9 /* UserContentTypes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = UserContentTypes.h; sourceTree = "<group>"; };
+@@ -24856,6 +24862,9 @@
+ 		0867D691FE84028FC02AAC07 /* WebCore */ = {
+ 			isa = PBXGroup;
+ 			children = (
++				B9372F16C5B99BF0F03CD1EC /* OPFSFile.cpp */,
++				B90CDCB84E297BDB88980013 /* SealedFileSystem.cpp */,
++				B93D0403647272BB64129677 /* SealedFileSystem.h */,
+ 				1C09D04B1E31C32800725F18 /* PAL.xcodeproj */,
+ 				65C97AF208EA908800ACD273 /* config.h */,
+ 				EDEC98020AED7E170059137F /* WebCorePrefix.h */,
+@@ -44318,6 +44327,7 @@
+ 			isa = PBXHeadersBuildPhase;
+ 			buildActionMask = 2147483647;
+ 			files = (
++				B93085BD901DAE910D978480 /* SealedFileSystem.h in Headers */,
+ 				A117509A247468D600D4D26C /* ApplePayInstallmentConfigurationWebCore.h in Headers */,
+ 				5CCEB08B29F1056A005EF534 /* ApplePaySetupFeatureTypeWebCore.h in Headers */,
+ 				5C53DCE124465DFC00A93124 /* ApplePaySetupFeatureWebCore.h in Headers */,
+@@ -52000,6 +52010,8 @@
+ 				DE5F86021FA2386A006DB63A /* UnifiedSource467.cpp in Sources */,
+ 				DE5F86031FA2386A006DB63A /* UnifiedSource468.cpp in Sources */,
+ 				DE5F86041FA2386A006DB63A /* UnifiedSource469.cpp in Sources */,
++				B91B5A5AACCF8F8C2BFE9E56 /* SealedFileSystem.cpp in Sources */,
++				B9E05FF2FBDCA9A2C8FAB82D /* OPFSFile.cpp in Sources */,
+ 				DE5F86051FA2386A006DB63A /* UnifiedSource470.cpp in Sources */,
+ 				DE5F86061FA2386A006DB63A /* UnifiedSource471.cpp in Sources */,
+ 				DE5F86071FA2386A006DB63A /* UnifiedSource472.cpp in Sources */,
+--- a/Source/WebCore/platform/FileStream.cpp
++++ b/Source/WebCore/platform/FileStream.cpp
+@@ -31,10 +31,17 @@
+ #include "config.h"
+ #include "FileStream.h"
+ 
++#include "bp/SealedFileSystem.h"
++#include <bp/BPSealedABI.h>
+ #include <wtf/FileHandle.h>
+ #include <wtf/TZoneMallocInlines.h>
+ #include <wtf/text/WTFString.h>
+ 
++void BP::SealedStreamClose::operator()(bp_sealed_stream* stream) const
++{
++    bp_sealed_stream_close(stream);
++}
++
+ namespace WebCore {
+ 
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(FileStream);
+@@ -54,7 +61,11 @@ long long FileStream::getSize(const String& path, std::optional<WallTime> expect
+             return -1;
+     }
+ 
+-    // Now get the file size.
++    // Now get the file size: a sealed store's file has the length of its content, not of its bytes on disk.
++    if (BP::SealedFileSystem::holds(path)) {
++        auto sealedLength = BP::SealedFileSystem::contentLength(path);
++        return sealedLength ? static_cast<long long>(*sealedLength) : -1;
++    }
+     auto length = FileSystem::fileSize(path);
+     if (!length)
+         return -1;
+@@ -64,8 +75,21 @@ long long FileStream::getSize(const String& path, std::optional<WallTime> expect
+ 
+ bool FileStream::openForRead(const String& path, long long offset, long long length)
+ {
+-    if (m_handle)
++    if (m_handle || m_sealed)
++        return true;
++
++    if (BP::SealedFileSystem::holds(path)) {
++        m_sealed.reset(bp_sealed_stream_open(FileSystem::fileSystemRepresentation(path).legacyCStringPointer()));
++        if (!m_sealed || offset < 0 || static_cast<uint64_t>(offset) > bp_sealed_stream_length(m_sealed.get())) {
++            m_sealed = nullptr;
++            return false;
++        }
++        m_sealedOffset = static_cast<uint64_t>(offset);
++        uint64_t available = bp_sealed_stream_length(m_sealed.get()) - m_sealedOffset;
++        m_totalBytesToRead = static_cast<long long>(length < 0 ? available : std::min(static_cast<uint64_t>(length), available));
++        m_bytesProcessed = 0;
+         return true;
++    }
+ 
+     // Open the file.
+     m_handle = FileSystem::openFile(path, FileSystem::FileOpenMode::Read);
+@@ -87,10 +111,19 @@ bool FileStream::openForRead(const String& path, long long offset, long long len
+ void FileStream::close()
+ {
+     m_handle = { };
++    m_sealed = nullptr;
+ }
+ 
+ int FileStream::read(std::span<uint8_t> buffer)
+ {
++    if (m_sealed) {
++        long long remaining = m_totalBytesToRead - m_bytesProcessed;
++        size_t count = static_cast<size_t>(std::min<long long>(remaining, static_cast<long long>(buffer.size())));
++        if (count && !bp_sealed_stream_read(m_sealed.get(), m_sealedOffset + static_cast<uint64_t>(m_bytesProcessed), buffer.data(), count))
++            return -1;
++        m_bytesProcessed += static_cast<long long>(count);
++        return static_cast<int>(count);
++    }
+     if (!m_handle)
+         return -1;
+ 
+--- a/Source/WebCore/platform/FileStream.h
++++ b/Source/WebCore/platform/FileStream.h
+@@ -34,6 +34,15 @@
+ #include <wtf/FileSystem.h>
+ #include <wtf/TZoneMalloc.h>
+ 
++struct bp_sealed_stream;
++
++namespace BP {
++// Closes a sealed store's stream (FileStream.cpp): the layer's header stays out of this one.
++struct SealedStreamClose {
++    void operator()(bp_sealed_stream*) const;
++};
++}
++
+ namespace WebCore {
+ 
+ // All methods are synchronous.
+@@ -63,6 +72,9 @@ private:
+     FileSystem::FileHandle m_handle;
+     long long m_bytesProcessed { 0 };
+     long long m_totalBytesToRead { 0 };
++    // A sealed store's file, read as its plain content from this offset.
++    std::unique_ptr<bp_sealed_stream, BP::SealedStreamClose> m_sealed;
++    uint64_t m_sealedOffset { 0 };
+ };
+ 
+ } // namespace WebCore
+--- a/Source/WebCore/platform/network/BlobDataFileReference.cpp
++++ b/Source/WebCore/platform/network/BlobDataFileReference.cpp
+@@ -27,6 +27,7 @@
+ #include "BlobDataFileReference.h"
+ 
+ #include "File.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <wtf/FileSystem.h>
+ 
+ namespace WebCore {
+@@ -100,7 +101,13 @@ void BlobDataFileReference::startTrackingModifications()
+ #endif
+ 
+     // This is a registered blob with a replacement file. Get the size of the replacement file.
+-    auto fileSize = FileSystem::fileSize(m_replacementPath.isNull() ? m_path : m_replacementPath);
++    auto sizedPath = m_replacementPath.isNull() ? m_path : m_replacementPath;
++    // A sealed store's file (an IndexedDB blob, an OPFS file) has the length of its content.
++    std::optional<uint64_t> fileSize;
++    if (BP::SealedFileSystem::holds(sizedPath))
++        fileSize = BP::SealedFileSystem::contentLength(sizedPath);
++    else
++        fileSize = FileSystem::fileSize(sizedPath);
+     if (!fileSize)
+         return;
+ 
+--- a/Source/WebCore/platform/network/BlobRegistryImpl.cpp
++++ b/Source/WebCore/platform/network/BlobRegistryImpl.cpp
+@@ -43,6 +43,7 @@
+ #include "ResourceRequest.h"
+ #include "ResourceResponse.h"
+ #include "SecurityOriginData.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <wtf/CompletionHandler.h>
+ #include <wtf/FileHandle.h>
+ #include <wtf/FileSystem.h>
+@@ -396,6 +397,42 @@ static bool writeFilePathsOrDataBuffersToFile(const Vector<Variant<String, Ref<D
+     return true;
+ }
+ 
++// A blob of a process with a sealed store, written straight into an immutable file staged in the store: no
++// plain byte of it is on disk at any moment. Its path, or a null String when anything fails; there is no plain file
++// to fall back on.
++static String writeFilePathsOrDataBuffersToSealedFile(const Vector<Variant<String, Ref<DataSegment>>>& filePathsOrDataBuffers)
++{
++    return BP::SealedFileSystem::writeStaged([&](const Function<bool(std::span<const uint8_t>)>& append) {
++        for (auto& part : filePathsOrDataBuffers) {
++            bool success = WTF::switchOn(part,
++                [&](const String& filePath) {
++                    if (BP::SealedFileSystem::holds(filePath))
++                        return BP::SealedFileSystem::forEachPart(filePath, append);
++                    auto file = FileSystem::openFile(filePath, FileSystem::FileOpenMode::Read);
++                    if (!file)
++                        return false;
++                    Vector<uint8_t> buffer(1 << 20);
++                    while (auto read = file.read(buffer.mutableSpan())) {
++                        if (!*read)
++                            return true;
++                        if (!append(buffer.span().first(*read)))
++                            return false;
++                    }
++                    return false;
++                },
++                [&](const Ref<DataSegment>& segment) {
++                    return append(segment->span());
++                }
++            );
++            if (!success) {
++                LOG_ERROR("Failed writing a Blob to its sealed staged file");
++                return false;
++            }
++        }
++        return true;
++    });
++}
++
+ void BlobRegistryImpl::writeBlobsToTemporaryFilesForIndexedDB(const Vector<String>& blobURLs, CompletionHandler<void(Vector<String>&& filePaths)>&& completionHandler)
+ {
+     Vector<BlobForFileWriting> blobsForWriting;
+@@ -407,6 +444,17 @@ void BlobRegistryImpl::writeBlobsToTemporaryFilesForIndexedDB(const Vector<Strin
+     blobUtilityQueueSingleton().dispatch([blobsForWriting = WTF::move(blobsForWriting), completionHandler = WTF::move(completionHandler)]() mutable {
+         Vector<String> filePaths;
+         for (auto& blob : blobsForWriting) {
++            if (BP::SealedFileSystem::hasStore()) {
++                auto staged = writeFilePathsOrDataBuffersToSealedFile(blob.filePathsOrDataBuffers);
++                if (staged.isNull()) {
++                    for (auto& path : filePaths)
++                        FileSystem::deleteFile(path);
++                    filePaths.clear();
++                    break;
++                }
++                filePaths.append(WTF::move(staged).isolatedCopy());
++                continue;
++            }
+             auto [tempFilePath, file] = FileSystem::openTemporaryFile("Blob"_s);
+             if (!writeFilePathsOrDataBuffersToFile(blob.filePathsOrDataBuffers, file, tempFilePath)) {
+                 filePaths.clear();
+--- a/Source/WebCore/platform/network/cocoa/ResourceResponseCocoa.mm
++++ b/Source/WebCore/platform/network/cocoa/ResourceResponseCocoa.mm
+@@ -31,6 +31,7 @@
+ #import "HTTPParsers.h"
+ #import "WebCoreURLResponse.h"
+ #import <Foundation/Foundation.h>
++#import <bp/BPSealedABI.h>
+ #import <limits>
+ #import <pal/spi/cf/CFNetworkSPI.h>
+ #import <wtf/NeverDestroyed.h>
+@@ -99,6 +100,11 @@
+         SecTrustSetClientAuditToken(trust.get(), data.get());
+     }
+ 
++    // BrowserPilot: the response's own trust, which reading its result evaluates, asks nothing
++    // of trustd's network behind an exit; one whose fetching cannot be turned off is not evaluated.
++    if (!bp_sealed_trust_restrict_peer((__bridge void*)trust.get()))
++        return { };
++
+     SecTrustResultType trustResultType;
+     OSStatus result = SecTrustGetTrustResult(trust.get(), &trustResultType);
+     if (result != errSecSuccess)
+--- a/Source/WebCore/platform/sql/SQLiteDatabase.cpp
++++ b/Source/WebCore/platform/sql/SQLiteDatabase.cpp
+@@ -34,6 +34,7 @@
+ #include "SQLiteFileSystem.h"
+ #include "SQLiteStatement.h"
+ #include <bmalloc/BPlatform.h>
++#include <bp/BPSealedABI.h>
+ #include <mutex>
+ #include <sqlite3.h>
+ #include <thread>
+@@ -157,7 +158,11 @@ bool SQLiteDatabase::open(const String& filename, OpenMode openMode, OptionSet<O
+         int result = SQLITE_OK;
+         {
+             SQLiteTransactionInProgressAutoCounter transactionCounter;
+-            result = sqlite3_open_v2(FileSystem::fileSystemRepresentation(filename).legacyCStringPointer(), &m_db, flags, nullptr);
++            auto path = FileSystem::fileSystemRepresentation(filename);
++            auto* sealedVFS = bp_sealed_vfs_for(path.legacyCStringPointer());
++            result = sqlite3_open_v2(path.legacyCStringPointer(), &m_db, flags, sealedVFS);
++            if (result == SQLITE_OK && sealedVFS && !bp_sealed_vfs_prepare(m_db))
++                result = SQLITE_CANTOPEN;
+ #if PLATFORM(COCOA)
+             if (result == SQLITE_OK && options.contains(OpenOptions::CanSuspendWhileLocked))
+                 SQLiteFileSystem::setCanSuspendLockedFileAttribute(filename);
+--- a/Source/WebCore/platform/sql/SQLiteFileSystem.cpp
++++ b/Source/WebCore/platform/sql/SQLiteFileSystem.cpp
+@@ -34,6 +34,8 @@
+ #include "Logging.h"
+ #include "SQLiteDatabase.h"
+ #include "SQLiteStatement.h"
++#include "platform/bp/SealedFileSystem.h"
++#include <bp/BPSealedABI.h>
+ #include <pal/crypto/CryptoDigest.h>
+ #include <sqlite3.h>
+ #include <wtf/FileSystem.h>
+@@ -86,6 +88,10 @@ bool SQLiteFileSystem::deleteEmptyDatabaseDirectory(const String& path)
+ 
+ bool SQLiteFileSystem::deleteDatabaseFile(const String& filePath)
+ {
++    // After a sealed store's last cut its passport names this database: it stays (BP::SealedFileSystem::mayRemove).
++    if (!BP::SealedFileSystem::mayRemove(filePath))
++        return false;
++    bp_sealed_vfs_remove_companions(FileSystem::fileSystemRepresentation(filePath).legacyCStringPointer());
+     bool fileExists = false;
+     for (auto suffix : databaseFileSuffixes) {
+         auto path = makeString(filePath, suffix);
+@@ -129,8 +135,9 @@ uint64_t SQLiteFileSystem::databaseFileSize(const String& filePath)
+ {
+     uint64_t totalSize = 0;
+     for (auto suffix : databaseFileSuffixes) {
+-        if (auto fileSize = FileSystem::fileSize(makeString(filePath, suffix)))
+-            totalSize += *fileSize;
++        auto path = makeString(filePath, suffix);
++        if (auto fileSize = FileSystem::fileSize(path))
++            totalSize += bp_sealed_logical_file_size(FileSystem::fileSystemRepresentation(path).legacyCStringPointer(), *fileSize);
+     }
+ 
+     return totalSize;
+--- a/Source/WebCore/storage/StorageUtilities.cpp
++++ b/Source/WebCore/storage/StorageUtilities.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include "ClientOrigin.h"
+ #include "WebCorePersistentCoders.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <pal/crypto/CryptoDigest.h>
+ #include <wtf/FileHandle.h>
+ #include <wtf/FileSystem.h>
+@@ -42,6 +43,9 @@
+ namespace WebCore {
+ namespace StorageUtilities {
+ 
++// An origin file holds one encoded origin: a few hundred bytes.
++static constexpr uint64_t sealedOriginFileLimit = 64 * 1024;
++
+ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
+ {
+     ASSERT(!RunLoop::isMain());
+@@ -49,7 +53,8 @@ std::optional<ClientOrigin> readOriginFromFile(const String& filePath)
+     if (filePath.isEmpty() || !FileSystem::fileExists(filePath))
+         return std::nullopt;
+ 
+-    auto originContent = FileSystem::readEntireFile(filePath);
++    // A sealed store's origin file is an immutable file: the site's name is not on disk in the clear.
++    auto originContent = BP::SealedFileSystem::holds(filePath) ? BP::SealedFileSystem::read(filePath, sealedOriginFileLimit) : FileSystem::readEntireFile(filePath);
+     if (!originContent)
+         return std::nullopt;
+ 
+@@ -65,6 +70,11 @@ bool writeOriginToFile(const String& filePath, const ClientOrigin& origin)
+         return false;
+ 
+     FileSystem::makeAllDirectories(FileSystem::parentPath(filePath));
++    if (BP::SealedFileSystem::holds(filePath)) {
++        WTF::Persistence::Encoder encoder;
++        encoder << origin;
++        return BP::SealedFileSystem::write(filePath, encoder.span());
++    }
+     auto originFileHandle = FileSystem::openFile(filePath, FileSystem::FileOpenMode::ReadWrite);
+ 
+     if (!originFileHandle) {
+--- a/Source/WebCore/workers/service/server/SWRegistrationDatabase.cpp
++++ b/Source/WebCore/workers/service/server/SWRegistrationDatabase.cpp
+@@ -41,6 +41,7 @@
+ #include "ServiceWorkerRegistrationKey.h"
+ #include "WebCorePersistentCoders.h"
+ #include "WorkerType.h"
++#include "platform/bp/SealedFileSystem.h"
+ #include <wtf/TZoneMallocInlines.h>
+ #include <wtf/persistence/PersistentCoders.h>
+ #include <wtf/persistence/PersistentDecoder.h>
+@@ -696,6 +697,8 @@ std::optional<uint64_t> SWRegistrationDatabase::recordsCount()
+ void SWRegistrationDatabase::deleteAllFiles()
+ {
+     close();
++    if (!BP::SealedFileSystem::mayRemove(m_directory))
++        return;
+     SQLiteFileSystem::deleteDatabaseFile(databaseFilePath(m_directory));
+     FileSystem::deleteNonEmptyDirectory(scriptDirectoryPath(m_directory));
+     FileSystem::deleteEmptyDirectory(m_directory);
+--- a/Source/WebCore/workers/service/server/SWScriptStorage.cpp
++++ b/Source/WebCore/workers/service/server/SWScriptStorage.cpp
+@@ -29,6 +29,8 @@
+ #include "Logging.h"
+ #include "ScriptBuffer.h"
+ #include "ServiceWorkerRegistrationKey.h"
++#include "platform/bp/SealedFileSystem.h"
++#include <bp/BPSealedABI.h>
+ #include <pal/crypto/CryptoDigest.h>
+ #include <wtf/FileHandle.h>
+ #include <wtf/MainThread.h>
+@@ -40,6 +42,9 @@ namespace WebCore {
+ 
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(SWScriptStorage);
+ 
++// A sealed store's script is read whole into shared pages; the engine holds its text in memory anyway.
++static constexpr uint64_t sealedScriptLimit = 64 * 1024 * 1024;
++
+ static bool shouldUseFileMapping(uint64_t fileSize)
+ {
+     return fileSize >= pageSize();
+@@ -47,7 +52,7 @@ static bool shouldUseFileMapping(uint64_t fileSize)
+ 
+ SWScriptStorage::SWScriptStorage(const String& directory)
+     : m_directory(directory)
+-    , m_salt(valueOrDefault(FileSystem::readOrMakeSalt(saltPath())))
++    , m_salt(valueOrDefault(BP::SealedFileSystem::readOrMakeSalt(saltPath())))
+ {
+     ASSERT(!isMainThread());
+ }
+@@ -96,9 +101,29 @@ ScriptBuffer SWScriptStorage::store(const ServiceWorkerRegistrationKey& registra
+         });
+     };
+ 
++    if (!BP::SealedFileSystem::mayRemove(scriptPath))
++        return { };
++
+     // Make sure we delete the file before writing as there may be code using a mmap'd version of this file.
+     FileSystem::deleteFile(scriptPath);
+ 
++    if (BP::SealedFileSystem::holds(scriptPath)) {
++        auto* writer = size <= sealedScriptLimit ? bp_sealed_file_writer_create(FileSystem::fileSystemRepresentation(scriptPath).legacyCStringPointer()) : nullptr;
++        bool written = !!writer;
++        if (written && size) {
++            protect(script.buffer())->forEachSegment([&](std::span<const uint8_t> span) {
++                written = written && bp_sealed_file_writer_append(writer, span.data(), span.size());
++            });
++        }
++        written = written && bp_sealed_file_writer_finish(writer);
++        bp_sealed_file_writer_close(writer);
++        if (!written) {
++            RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::store: Failure to store a script of a sealed store");
++            return { };
++        }
++        return script;
++    }
++
+     if (!shouldUseFileMapping(size)) {
+         auto handle = FileSystem::openFile(scriptPath, FileSystem::FileOpenMode::Truncate);
+         if (!handle) {
+@@ -127,6 +152,15 @@ ScriptBuffer SWScriptStorage::retrieve(const ServiceWorkerRegistrationKey& regis
+     ASSERT(!isMainThread());
+ 
+     auto scriptPath = this->scriptPath(registrationKey, scriptURL);
++    if (BP::SealedFileSystem::holds(scriptPath)) {
++        // Only the script stored at this registration's place opens here, never another one moved onto it.
++        auto mapped = BP::SealedFileSystem::readMapped(scriptPath, sealedScriptLimit, BP::SealedFileSystem::Place::Required);
++        if (!mapped) {
++            RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::retrieve: Failure to retrieve a script of a sealed store");
++            return { };
++        }
++        return ScriptBuffer { SharedBuffer::create(WTF::move(*mapped)) };
++    }
+     auto fileSize = FileSystem::fileSize(scriptPath);
+     if (!fileSize) {
+         RELEASE_LOG_ERROR(ServiceWorker, "SWScriptStorage::retrieve: Failure to retrieve %s, FileSystem::fileSize() failed", scriptPath.utf8().legacyCStringPointer());
+@@ -143,6 +177,8 @@ ScriptBuffer SWScriptStorage::retrieve(const ServiceWorkerRegistrationKey& regis
+ void SWScriptStorage::clear(const ServiceWorkerRegistrationKey& registrationKey)
+ {
+     auto registrationDirectory = this->registrationDirectory(registrationKey);
++    if (!BP::SealedFileSystem::mayRemove(registrationDirectory))
++        return;
+     bool result = FileSystem::deleteNonEmptyDirectory(registrationDirectory);
+     RELEASE_LOG_ERROR_IF(!result, ServiceWorker, "SWScriptStorage::clear: Failure to clear scripts for registration %s", registrationKey.toDatabaseKey().utf8().legacyCStringPointer());
+ }
+--- a/Source/WebKit/Configurations/WebKit.xcconfig
++++ b/Source/WebKit/Configurations/WebKit.xcconfig
+@@ -312,7 +312,10 @@ RPATH_LDFLAGS = $(RPATH_LDFLAGS_$(USE_STAGING_INSTALL_PATH));
+ // StagedFrameworks/WebKit.framework/Versions/A/ => StagedFrameworks/
+ RPATH_LDFLAGS_YES = -rpath @loader_path/../../..;
+ 
+-OTHER_LDFLAGS = $(inherited) -lsqlite3 -iframework $(SDK_DIR)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks $(UNEXPORTED_SYMBOL_LDFLAGS) $(FRAMEWORK_AND_LIBRARY_LDFLAGS) $(OTHER_LDFLAGS_DELAY_INIT) $(OTHER_LDFLAGS_SHARED_CACHE) $(SOURCE_VERSION_LDFLAGS) $(WK_PGO_USE_LDFLAGS) $(WK_PGO_GEN_FLAGS) $(WK_NO_STATIC_INITIALIZERS) $(RPATH_LDFLAGS);
++// BrowserPilot: the seal (linked by the engine build) the sealed layer's calls go to, and the headers of the
++// layer's core and of the seal.
++HEADER_SEARCH_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)/../BPSeal/include;
++OTHER_LDFLAGS = $(inherited) $(BUILT_PRODUCTS_DIR)/../BPSeal/libBPSeal.a -lsqlite3 -iframework $(SDK_DIR)$(SYSTEM_LIBRARY_DIR)/PrivateFrameworks $(UNEXPORTED_SYMBOL_LDFLAGS) $(FRAMEWORK_AND_LIBRARY_LDFLAGS) $(OTHER_LDFLAGS_DELAY_INIT) $(OTHER_LDFLAGS_SHARED_CACHE) $(SOURCE_VERSION_LDFLAGS) $(WK_PGO_USE_LDFLAGS) $(WK_PGO_GEN_FLAGS) $(WK_NO_STATIC_INITIALIZERS) $(RPATH_LDFLAGS);
+ 
+ OTHER_LDFLAGS_DELAY_INIT[sdk=iphone*] = -Wl,-delay_framework,CoreTelephony;
+ OTHER_LDFLAGS_DELAY_INIT[sdk=appletv*] = ;
+--- a/Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp
++++ b/Source/WebKit/NetworkProcess/Classifier/ResourceLoadStatisticsStore.cpp
+@@ -2928,6 +2928,12 @@ RegistrableDomainsToDeleteOrRestrictWebsiteDataFor ResourceLoadStatisticsStore::
+     if (!parameters().isRunningTest && now - oldestUserInteraction < parameters().minimumTimeBetweenDataRecordsRemoval)
+         toDeleteOrRestrictFor.domainsToDeleteAllScriptWrittenStorageFor.clear();
+ 
++    // BrowserPilot: ITP blocks and partitions trackers, but never removes a site's own data: neither a prevalent
++    // resource's after 30 days without interaction nor a link-decorated navigation's.
++    toDeleteOrRestrictFor.domainsToDeleteAllCookiesFor.clear();
++    toDeleteOrRestrictFor.domainsToDeleteAllButHttpOnlyCookiesFor.clear();
++    toDeleteOrRestrictFor.domainsToDeleteAllScriptWrittenStorageFor.clear();
++
+     clearGrandfathering(WTF::move(domainIDsToClearGrandfathering));
+ 
+     return toDeleteOrRestrictFor;
+--- a/Source/WebKit/NetworkProcess/Downloads/cocoa/DownloadCocoa.mm
++++ b/Source/WebKit/NetworkProcess/Downloads/cocoa/DownloadCocoa.mm
+@@ -30,11 +30,15 @@
+ #import "Logging.h"
+ #import "MessageSenderInlines.h"
+ #import "NetworkSessionCocoa.h"
++#import "NetworkProcess/bp/TicketGate.h"
++#import "WebErrors.h"
++#import <WebCore/ResourceRequest.h>
+ #import "WKDownloadProgress.h"
+ #import <pal/spi/cf/CFNetworkSPI.h>
+ #import <pal/spi/cocoa/NSProgressSPI.h>
+ #import <wtf/BlockPtr.h>
+ #import <wtf/FileSystem.h>
++#import <wtf/RunLoop.h>
+ #import <wtf/cocoa/SpanCocoa.h>
+ #import <wtf/cocoa/VectorCocoa.h>
+ #import <wtf/text/CString.h>
+@@ -56,6 +60,16 @@
+         return;
+     }
+     CheckedRef cocoaSession = downcast<NetworkSessionCocoa>(*networkSession);
++    // A resumed task is made here, not in NetworkDataTaskCocoa, so it asks the session's gate itself.
++    // Refused, the download fails with its resume data, to be resumed once the session may reach the network; after
++    // this returns, as DownloadManager holds the download only then.
++    if (!BP::TicketGate::allowsNetwork(cocoaSession->networkProcess(), m_sessionID)) {
++        DOWNLOAD_RELEASE_LOG_ERROR("resume: the session may not reach the network");
++        RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, data = Vector<uint8_t>(resumeData)] {
++            protectedThis->didFail(blockedError(WebCore::ResourceRequest { }), data.span());
++        });
++        return;
++    }
+     RetainPtr nsData = toNSData(resumeData);
+ 
+     RetainPtr dictionary = [NSPropertyListSerialization propertyListWithData:nsData.get() options:NSPropertyListMutableContainersAndLeaves format:0 error:nullptr];
+--- a/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
++++ b/Source/WebKit/NetworkProcess/NetworkConnectionToWebProcess.cpp
+@@ -25,6 +25,10 @@
+ 
+ #include "config.h"
+ #include "NetworkConnectionToWebProcess.h"
++#if PLATFORM(COCOA)
++#include "NetworkProcess/bp/TicketGate.h"
++#include <WebCore/DNS.h>
++#endif
+ 
+ #include "BlobDataFileReferenceWithSandboxExtension.h"
+ #include "LogInitialization.h"
+@@ -738,9 +742,21 @@ void NetworkConnectionToWebProcess::browsingContextRemoved(WebPageProxyIdentifie
+ 
+ void NetworkConnectionToWebProcess::prefetchDNS(const String& hostname)
+ {
++#if PLATFORM(COCOA)
++    // A name sent to the resolver leaves the Mac as a load does, and this Mac's resolver is past the
++    // session's exit: behind one the name is not asked, as system WebKit 27 does not (canPrefetchDNS).
++    if (!BP::TicketGate::allowsOwnDial(*this))
++        return;
++#endif
+     if (CheckedPtr session = networkSession(); session && session->localNetworkEmulation() && NetworkSession::isLocalNetworkHost(hostname))
+         return;
++#if PLATFORM(COCOA)
++    // The session's own gate decided: NetworkProcess::prefetchDNS is the UI process's request, which no session asks
++    // for and the real seal always refuses, so the stub's build and a release's engine would differ.
++    WebCore::prefetchDNS(hostname);
++#else
+     m_networkProcess->prefetchDNS(hostname);
++#endif
+ }
+ 
+ void NetworkConnectionToWebProcess::sendH2Ping(URL&& url, WebPageProxyIdentifier webPageProxyID, WebCore::PageIdentifier webPageID, WebCore::FrameIdentifier webFrameID, std::optional<NavigatingToAppBoundDomain> isNavigatingToAppBoundDomain, CompletionHandler<void(std::expected<Seconds, ResourceError>&&)>&& completionHandler)
+@@ -2045,6 +2061,12 @@ void NetworkConnectionToWebProcess::initializeWebTransportSession(WebTransportSe
+         return completionHandler(std::nullopt);
+ 
+     MESSAGE_CHECK_COMPLETION(areValidWebTransportHeaders(additionalHeaders), completionHandler(std::nullopt));
++#if PLATFORM(COCOA)
++    // WebTransport's own nw_parameters carry no proxy: behind the session's exit it is refused, as system WebKit 27
++    // refuses it behind a proxy that carries TCP only (proxyConfigurationRequiresTCPProtocols).
++    if (!BP::TicketGate::allowsOwnDial(*this))
++        return completionHandler(std::nullopt);
++#endif
+ 
+     RefPtr session = NetworkTransportSession::create(*this, identifier, WTF::move(url), WTF::move(options), WTF::move(additionalHeaders), WTF::move(pageID), WTF::move(clientOrigin));
+     if (!session)
+--- a/Source/WebKit/NetworkProcess/NetworkProcess.cpp
++++ b/Source/WebKit/NetworkProcess/NetworkProcess.cpp
+@@ -49,6 +49,14 @@
+ #include "NetworkOriginAccessPatterns.h"
+ #include "NetworkProcessConnectionParameters.h"
+ #include "NetworkProcessCreationParameters.h"
++#if PLATFORM(COCOA)
++#include "CookieStorageObserver.h"
++#include "Shared/bp/SealedSessionFields.h"
++#include "Shared/bp/SealedStoreProbe.h"
++#include "NetworkProcess/bp/NetworkControl.h"
++#include "NetworkProcess/bp/TicketGate.h"
++#include <bp/BPSealedABI.h>
++#endif
+ #include "NetworkProcessPlatformStrategies.h"
+ #include "NetworkProcessProxyMessages.h"
+ #include "NetworkResourceLoader.h"
+@@ -159,6 +167,12 @@ using namespace WebCore;
+ 
+ static void callExitSoon(IPC::Connection*)
+ {
++#if PLATFORM(COCOA)
++    // BrowserPilot: a keyed store's right was the profile process's; its connection's end ends it
++    // here before the close flushes anything. A process that holds none (a store probe) closes as before.
++    if (bp_sealed_write_right_state() == BP_SEALED_WRITE_RIGHT_HELD)
++        bp_sealed_write_right_end();
++#endif
+     // If the connection has been closed and we haven't responded in the main thread for 10 seconds
+     // the process will exit forcibly.
+     auto watchdogDelay = 10_s;
+@@ -401,6 +415,18 @@ void NetworkProcess::initializeConnection(IPC::Connection* connection)
+ 
+ void NetworkProcess::createNetworkConnectionToWebProcess(ProcessIdentifier identifier, PAL::SessionID sessionID, NetworkProcessConnectionParameters&& parameters, CompletionHandler<void(std::optional<IPC::Connection::Handle>&&, HTTPCookieAcceptPolicy)>&& completionHandler)
+ {
++#if PLATFORM(COCOA)
++    // Dispatched inside the challenge's synchronous wait, this would make the connection before its session (TicketGate.h).
++    // It waits; a session that was not made gets no connection, only an empty handle.
++    if (BP::TicketGate::isAdmitting(sessionID)) {
++        BP::TicketGate::afterAdmission(sessionID, [protectedThis = Ref { *this }, identifier, sessionID, parameters = WTF::move(parameters), completionHandler = WTF::move(completionHandler)](bool made) mutable {
++            if (!made || !protectedThis->networkSession(sessionID))
++                return completionHandler({ }, HTTPCookieAcceptPolicy::Never);
++            protectedThis->createNetworkConnectionToWebProcess(identifier, sessionID, WTF::move(parameters), WTF::move(completionHandler));
++        });
++        return;
++    }
++#endif
+     RELEASE_LOG(Process, "%p - NetworkProcess::createNetworkConnectionToWebProcess: Create connection for web process core identifier %" PRIu64, this, identifier.toUInt64());
+     auto connectionIdentifiers = IPC::Connection::createConnectionIdentifierPair();
+     if (!connectionIdentifiers) {
+@@ -614,7 +640,12 @@ void NetworkProcess::addStorageSession(PAL::SessionID sessionID, const WebsiteDa
+     }
+ 
+ #if PLATFORM(COCOA)
++    // A sealed session's cookies live in memory; its snapshot is the only copy on disk.
++    auto sealedRoot = BP::TicketGate::sealedRoot(parameters);
+     RetainPtr<CFHTTPCookieStorageRef> uiProcessCookieStorage;
++    // The snapshot is written beside where the cookie file would be, under the same sandbox extension.
++    if (!sessionID.isEphemeral() && !sealedRoot.isEmpty())
++        SandboxExtension::consumePermanently(parameters.cookieStoragePathExtensionHandle);
+     if (!sessionID.isEphemeral() && !parameters.uiProcessCookieStorageIdentifier.isEmpty()) {
+         SandboxExtension::consumePermanently(parameters.cookieStoragePathExtensionHandle);
+         if (sessionID != PAL::SessionID::defaultSessionID())
+@@ -624,7 +655,7 @@ void NetworkProcess::addStorageSession(PAL::SessionID sessionID, const WebsiteDa
+     auto identifierBase = makeString(uiProcessBundleIdentifier(), '.', sessionID.toUInt64());
+     RetainPtr<CFURLStorageSessionRef> storageSession;
+     auto cfIdentifier = makeString(identifierBase, ".PrivateBrowsing."_s, WTF::UUID::createVersion4()).createCFString();
+-    if (sessionID.isEphemeral())
++    if (sessionID.isEphemeral() || !sealedRoot.isEmpty())
+         storageSession = WebCore::createPrivateStorageSession(cfIdentifier.get(), std::nullopt, NetworkStorageSession::ShouldDisableCFURLCache::Yes);
+     else if (sessionID != PAL::SessionID::defaultSessionID())
+         storageSession = NetworkStorageSession::createCFStorageSessionForIdentifier(cfIdentifier.get(), NetworkStorageSession::ShouldDisableCFURLCache::Yes);
+@@ -638,6 +669,13 @@ void NetworkProcess::addStorageSession(PAL::SessionID sessionID, const WebsiteDa
+     addPathsBlockedForSandboxExtensions(parameters);
+ 
+     addResult.iterator->value = makeUnique<NetworkStorageSession>(sessionID, WTF::move(storageSession), WTF::move(uiProcessCookieStorage));
++    if (!sealedRoot.isEmpty()) {
++        CheckedRef session = *addResult.iterator->value;
++        protect(session->cookieStorageObserver())->registerInternalsForNotifications(false);
++        auto jar = makeString(sealedRoot, '/', String::fromLatin1(bp_sealed_cookie_jar_file_name())).utf8();
++        if (!bp_sealed_cookie_jar_attach(session->nsCookieStorage().get(), jar.legacyCStringPointer()))
++            RELEASE_LOG_ERROR(Storage, "NetworkProcess::addStorageSession: the sealed cookie jar is unreadable");
++    }
+ #elif USE(CURL)
+     if (!parameters.networkSessionParameters.alternativeServiceDirectory.isEmpty())
+         SandboxExtension::consumePermanently(parameters.networkSessionParameters.alternativeServiceDirectoryExtensionHandle);
+@@ -653,6 +691,13 @@ void NetworkProcess::addStorageSession(PAL::SessionID sessionID, const WebsiteDa
+ void NetworkProcess::addWebsiteDataStore(WebsiteDataStoreParameters&& parameters)
+ {
+     auto sessionID = parameters.networkSessionParameters.sessionID;
++#if PLATFORM(COCOA)
++    // A sealed session is made only with its ticket and the profile process's answer for it, and a
++    // persistent one of an engine whose seal is real only on its sealed store, started.
++    BP::TicketGate::Admission admission(sessionID);
++    if (!BP::TicketGate::admit(*this, parameters) || !BP::TicketGate::storeAdmits(parameters))
++        return;
++#endif
+ #if PLATFORM(IOS_FAMILY)
+     if (auto& handle = parameters.cookieStorageDirectoryExtensionHandle)
+         SandboxExtension::consumePermanently(*handle);
+@@ -678,6 +723,22 @@ void NetworkProcess::addWebsiteDataStore(WebsiteDataStoreParameters&& parameters
+ 
+     if (m_isSuspended)
+         session->storageManager().suspend([] { });
++#if PLATFORM(COCOA)
++    admission.made();
++#endif
++}
++
++void NetworkProcess::bPControl(PAL::SessionID sessionID, uint32_t kind, uint32_t version, Vector<uint8_t>&& payload, CompletionHandler<void(Vector<uint8_t>&&)>&& reply)
++{
++#if PLATFORM(COCOA)
++    BP::NetworkControl::receive(*this, sessionID, kind, version, WTF::move(payload), WTF::move(reply));
++#else
++    UNUSED_PARAM(sessionID);
++    UNUSED_PARAM(kind);
++    UNUSED_PARAM(version);
++    UNUSED_PARAM(payload);
++    reply({ });
++#endif
+ }
+ 
+ void NetworkProcess::forEachNetworkSession(NOESCAPE const Function<void(NetworkSession&)>& functor)
+@@ -736,6 +797,9 @@ void NetworkProcess::destroySession(PAL::SessionID sessionID, CompletionHandler<
+ {
+     ASSERT(RunLoop::isMain());
+ 
++#if PLATFORM(COCOA)
++    BP::TicketGate::forget(sessionID);
++#endif
+     if (auto session = m_networkSessions.take(sessionID)) {
+         auto dataStoreIdentifier = session->dataStoreIdentifier();
+         UNUSED_PARAM(dataStoreIdentifier);
+@@ -2724,6 +2788,11 @@ void NetworkProcess::systemDidWake()
+ 
+ void NetworkProcess::prefetchDNS(const String& hostname)
+ {
++#if PLATFORM(COCOA)
++    // No session asks for this one: a release's engine sends no name without a ticket's session.
++    if (!BP::TicketGate::allowsUnsessionedNetwork())
++        return;
++#endif
+     WebCore::prefetchDNS(hostname);
+ }
+ 
+--- a/Source/WebKit/NetworkProcess/NetworkProcess.h
++++ b/Source/WebKit/NetworkProcess/NetworkProcess.h
+@@ -113,6 +113,10 @@ struct ParentalControlsURLFilterParameters;
+ #endif
+ }
+ 
++namespace BP {
++struct NetworkControl;
++}
++
+ namespace WebKit {
+ 
+ class AuthenticationManager;
+@@ -592,6 +596,10 @@ private:
+     void removeWebPageNetworkParameters(PAL::SessionID, WebPageProxyIdentifier);
+     void countNonDefaultSessionSets(PAL::SessionID, CompletionHandler<void(uint64_t)>&&);
+ 
++    // BrowserPilot: the sealed layer's one message; NetworkProcess/bp/NetworkControl reads it.
++    void bPControl(PAL::SessionID, uint32_t kind, uint32_t version, Vector<uint8_t>&& payload, CompletionHandler<void(Vector<uint8_t>&&)>&&);
++    friend struct BP::NetworkControl;
++
+ #if HAVE(NW_PROXY_CONFIG)
+     void clearProxyConfigData(PAL::SessionID);
+     void setProxyConfigData(PAL::SessionID, Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>&& proxyConfigurations);
+--- a/Source/WebKit/NetworkProcess/NetworkProcess.messages.in
++++ b/Source/WebKit/NetworkProcess/NetworkProcess.messages.in
+@@ -280,6 +280,8 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
+     SetEmulatedConditions(PAL::SessionID sessionID, std::optional<uint64_t> bandwidthBytesPerSecond, Seconds latency)
+ #endif
+ 
++    BPControl(PAL::SessionID sessionID, uint32_t kind, uint32_t version, Vector<uint8_t> payload) -> (Vector<uint8_t> reply)
++
+ #if HAVE(NW_PROXY_CONFIG)
+     ClearProxyConfigData(PAL::SessionID sessionID)
+     SetProxyConfigData(PAL::SessionID sessionID, Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>> proxyConfigurations)
+--- a/Source/WebKit/NetworkProcess/NetworkResourceLoader.cpp
++++ b/Source/WebKit/NetworkProcess/NetworkResourceLoader.cpp
+@@ -33,6 +33,7 @@
+ #include "Logging.h"
+ #include "MessageSenderInlines.h"
+ #include "NetworkCache.h"
++#include "NetworkProcess/bp/SealedCacheBody.h"
+ #include "NetworkCacheSpeculativeLoadManager.h"
+ #include "NetworkConnectionToWebProcess.h"
+ #include "NetworkConnectionToWebProcessMessages.h"
+@@ -1367,7 +1368,8 @@ void NetworkResourceLoader::didReceiveBuffer(const WebCore::FragmentedSharedBuff
+ 
+     if (m_bufferedDataForCache) {
+         // Prevent memory growth in case of streaming data and limit size of entries in the cache.
+-        const size_t maximumCacheBufferSize = m_cache->capacity() / 8;
++        // A sealed cache keeps no body over its limit: such a response comes from the network every time.
++        const size_t maximumCacheBufferSize = BP::SealedCacheBody::bufferLimit(m_cache->recordsPathIsolatedCopy(), m_cache->capacity() / 8);
+         if (m_bufferedDataForCache.size() + buffer.size() <= maximumCacheBufferSize)
+             m_bufferedDataForCache.append(buffer);
+         else
+--- a/Source/WebKit/NetworkProcess/NetworkSessionCreationParameters.h
++++ b/Source/WebKit/NetworkProcess/NetworkSessionCreationParameters.h
+@@ -59,6 +59,8 @@ struct NetworkSessionCreationParameters {
+     String sourceApplicationBundleIdentifier;
+     String sourceApplicationSecondaryIdentifier;
+     String localNetworkEmulation;
++    // BrowserPilot: the sealed layer's fields, encoded by its adapter (Shared/bp/SealedSessionFields.h).
++    Vector<uint8_t> bpLayer;
+     bool shouldLogCookieInformation { false };
+     URL httpProxy;
+     URL httpsProxy;
+--- a/Source/WebKit/NetworkProcess/NetworkSessionCreationParameters.serialization.in
++++ b/Source/WebKit/NetworkProcess/NetworkSessionCreationParameters.serialization.in
+@@ -32,6 +32,7 @@ enum class WebKit::AllowsCellularAccess : bool;
+     String sourceApplicationBundleIdentifier;
+     String sourceApplicationSecondaryIdentifier;
+     String localNetworkEmulation;
++    Vector<uint8_t> bpLayer;
+     bool shouldLogCookieInformation;
+     URL httpProxy;
+     URL httpsProxy;
+--- a/Source/WebKit/NetworkProcess/PrivateClickMeasurement/cocoa/PrivateClickMeasurementNetworkLoaderCocoa.mm
++++ b/Source/WebKit/NetworkProcess/PrivateClickMeasurement/cocoa/PrivateClickMeasurementNetworkLoaderCocoa.mm
+@@ -27,6 +27,7 @@
+ #import "PrivateClickMeasurementNetworkLoader.h"
+ 
+ #import "NetworkDataTaskCocoa.h"
++#import "NetworkProcess/bp/TicketGate.h"
+ #import <WebCore/HTTPHeaderValues.h>
+ #import <WebCore/MIMETypeRegistry.h>
+ #import <WebCore/UserAgent.h>
+@@ -124,6 +125,9 @@ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didRece
+     // FIXME: Use a proxy server to have tests cover the reports sent to the destination, too.
+     if (allowedLocalTestServerTrust() && url.host() != "127.0.0.1"_s)
+         return callback({ }, { });
++    // One NSURLSession for the whole process, without any session's exit or ticket.
++    if (!BP::TicketGate::allowsPrivateClickMeasurement())
++        return callback("the profile's network does not send this report"_s, { });
+ 
+     auto request = adoptNS([[NSMutableURLRequest alloc] initWithURL:url.createNSURL().get()]);
+     [request setValue:WebCore::HTTPHeaderValues::maxAge0().createNSString().get() forHTTPHeaderField:@"Cache-Control"];
+--- a/Source/WebKit/NetworkProcess/cache/NetworkCacheBlobStorage.cpp
++++ b/Source/WebKit/NetworkProcess/cache/NetworkCacheBlobStorage.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include "Logging.h"
+ #include "NetworkCacheFileSystem.h"
++#include "NetworkProcess/bp/SealedCacheBody.h"
+ #include <fcntl.h>
+ #include <wtf/FileSystem.h>
+ #include <wtf/Locker.h>
+@@ -43,6 +44,20 @@
+ namespace WebKit {
+ namespace NetworkCache {
+ 
++static Data storeBlob(const Data& data, const String& path)
++{
++    if (BP::SealedCacheBody::holds(path))
++        return BP::SealedCacheBody::store(data, path);
++    return data.mapToFile(path);
++}
++
++static Data loadBlob(const String& path)
++{
++    if (BP::SealedCacheBody::holds(path))
++        return BP::SealedCacheBody::load(path);
++    return mapFile(path);
++}
++
+ #if ENABLE(NETWORK_CACHE_BLOB_STORAGE_MEMORY_CACHE)
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(BlobStorage::MemoryCache);
+ 
+@@ -159,7 +174,7 @@ BlobStorage::Blob BlobStorage::add(const String& path, const Data& data, bool ad
+     bool blobExists = FileSystem::fileExists(blobPath);
+     if (blobExists) {
+         if (FileSystem::makeSafeToUseMemoryMapForPath(blobPath)) {
+-            auto existingData = mapFile(blobPath);
++            auto existingData = loadBlob(blobPath);
+             if (bytesEqual(existingData, data)) {
+                 if (!FileSystem::hardLink(blobPath, path))
+                     SAFE_WTFLOGALWAYS("Failed to create hard link from %s to %s", blobPath.utf8(), path.utf8());
+@@ -174,7 +189,7 @@ BlobStorage::Blob BlobStorage::add(const String& path, const Data& data, bool ad
+         FileSystem::deleteFile(blobPath);
+     }
+ 
+-    auto mappedData = data.mapToFile(blobPath);
++    auto mappedData = storeBlob(data, blobPath);
+     if (mappedData.isNull())
+         return { };
+ 
+@@ -202,7 +217,8 @@ BlobStorage::Blob BlobStorage::get(const String& path)
+     }
+ #endif
+ 
+-    auto data = mapFile(path);
++    auto data = loadBlob(path);
++    BP::SealedCacheBody::countRead(path, data.size());
+     return { data, computeSHA1(data, m_salt) };
+ }
+ 
+--- a/Source/WebKit/NetworkProcess/cache/NetworkCacheStorage.cpp
++++ b/Source/WebKit/NetworkProcess/cache/NetworkCacheStorage.cpp
+@@ -31,6 +31,8 @@
+ #include "NetworkCacheCoders.h"
+ #include "NetworkCacheFileSystem.h"
+ #include "NetworkCacheIOChannel.h"
++#include "NetworkProcess/bp/SealedCacheBody.h"
++#include <WebCore/SealedFileSystem.h>
+ #include <mutex>
+ #include <wtf/Condition.h>
+ #include <wtf/CryptographicallyRandomNumber.h>
+@@ -356,7 +358,7 @@ RefPtr<Storage> Storage::open(const String& baseCachePath, Mode mode, size_t cap
+     if (!hasMarkedExcludedFromBackup)
+         FileSystem::setExcludedFromBackup(versionedDirectoryPath, true);
+ 
+-    auto salt = FileSystem::readOrMakeSalt(makeSaltFilePath(cachePath));
++    auto salt = BP::SealedFileSystem::readOrMakeSalt(makeSaltFilePath(cachePath));
+     if (!salt)
+         return nullptr;
+ 
+@@ -784,6 +786,21 @@ std::optional<BlobStorage::Blob> Storage::storeBodyAsBlob(WriteOperationIdentifi
+     return blob;
+ }
+ 
++// A record file whole, from its IOChannel or, in a sealed store, from SealedCacheBody.
++static void readRecordFile(String&& path, Function<void(Data&&, int error)>&& handler)
++{
++    if (BP::SealedCacheBody::holds(path)) {
++        auto record = BP::SealedCacheBody::loadRecord(path);
++        Data data = record ? Data(WTF::move(*record)) : Data();
++        WorkQueue::mainSingleton().dispatch([data = WTF::move(data), handler = WTF::move(handler)]() mutable {
++            handler(WTF::move(data), 0);
++        });
++        return;
++    }
++    auto channel = IOChannel::open(WTF::move(path), IOChannel::Type::Read);
++    channel->read(0, std::numeric_limits<size_t>::max(), WorkQueue::mainSingleton(), WTF::move(handler));
++}
++
+ Data Storage::encodeRecord(const Record& record, std::optional<BlobStorage::Blob> blob)
+ {
+     ASSERT(!blob || bytesEqual(blob.value().data, record.body));
+@@ -900,7 +917,7 @@ void Storage::dispatchReadOperation(std::unique_ptr<ReadOperation> readOperation
+     }
+ 
+     ioQueue().dispatch([this, protectedThis = Ref { *this }, identifier, recordPath = crossThreadCopy(WTF::move(recordPath)), blobPath = crossThreadCopy(WTF::move(blobPath))]() mutable {
+-        readRecordFromData(identifier, MonotonicTime::now(), FileSystem::readEntireFile(recordPath));
++        readRecordFromData(identifier, MonotonicTime::now(), BP::SealedCacheBody::holds(recordPath) ? BP::SealedCacheBody::loadRecord(recordPath) : FileSystem::readEntireFile(recordPath));
+         readBlobIfNecessary(identifier, blobPath);
+     });
+ }
+@@ -1052,7 +1069,8 @@ void Storage::dispatchWriteOperation(std::unique_ptr<WriteOperation> writeOperat
+         auto recordData = encodeRecord(record, blob);
+         auto recordSize = recordData.size();
+ 
+-        if (!FileSystem::overwriteEntireFile(recordPath, recordData.span()))
++        bool sealedRecord = BP::SealedCacheBody::holds(recordPath);
++        if (sealedRecord ? !BP::SealedCacheBody::storeRecord(recordPath, recordData.span()) : !FileSystem::overwriteEntireFile(recordPath, recordData.span()))
+             RELEASE_LOG_ERROR(NetworkCacheStorage, "Failed to write %zu bytes of network cache record data to %" PUBLIC_LOG_STRING, recordSize, recordPath.utf8().legacyCStringPointer());
+ 
+         RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, identifier, recordSize]() mutable {
+@@ -1174,8 +1192,7 @@ void Storage::traverseInternal(const String& partitionName, const String& type,
+                 bodyShareCount = m_blobStorage.shareCount(blobPathForRecordPath(recordPath));
+ 
+             traverseOperation->waitAndIncrementActivityCount();
+-            auto channel = IOChannel::open(WTF::move(recordPath), IOChannel::Type::Read);
+-            channel->read(0, std::numeric_limits<size_t>::max(), WorkQueue::mainSingleton(), [this, protectedThis, traverseOperation, worth, bodyShareCount](auto fileData, int) {
++            readRecordFile(WTF::move(recordPath), [this, protectedThis, traverseOperation, worth, bodyShareCount](auto fileData, int) {
+                 RecordMetaData metaData;
+                 Data headerData;
+                 if (decodeRecordHeader(fileData, metaData, headerData, m_salt)) {
+@@ -1207,8 +1224,7 @@ void Storage::traverseInternal(const String& partitionName, const String& type,
+         if (flags & TraverseFlag::LastAccessedRecordPerPartition) {
+             for (auto& [directoryPath, entry] : traverseOperation->ensurePartitionMap()) {
+                 traverseOperation->waitAndIncrementActivityCount();
+-                auto channel = IOChannel::open(WTF::move(entry.recordPath), IOChannel::Type::Read);
+-                channel->read(0, std::numeric_limits<size_t>::max(), WorkQueue::mainSingleton(), [this, protectedThis, traverseOperation, accessTime = entry.lastAccessTime](auto fileData, int) {
++                readRecordFile(WTF::move(entry.recordPath), [this, protectedThis, traverseOperation, accessTime = entry.lastAccessTime](auto fileData, int) {
+                     RecordMetaData metaData;
+                     Data headerData;
+                     if (decodeRecordHeader(fileData, metaData, headerData, m_salt)) {
+--- a/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
++++ b/Source/WebKit/NetworkProcess/cocoa/NetworkDataTaskCocoa.mm
+@@ -32,6 +32,7 @@
+ #import "Download.h"
+ #import "DownloadProxyMessages.h"
+ #import "Logging.h"
++#import "NetworkProcess/bp/TicketGate.h"
+ #import "NetworkIssueReporter.h"
+ #import "NetworkProcess.h"
+ #import "NetworkProcessProxyMessages.h"
+@@ -221,6 +222,11 @@ static float NODELETE toNSURLSessionTaskPriority(WebCore::ResourceLoadPriority p
+         scheduleFailure(FailureType::InvalidURL);
+         return;
+     }
++    // A sealed session reaches the network only under a ticket whose purpose is `open`, and only before its end.
++    if (!BP::TicketGate::allowsNetwork(session.networkProcess(), session.sessionID())) {
++        scheduleFailure(FailureType::Blocked);
++        return;
++    }
+ 
+     if (m_storedCredentialsPolicy == WebCore::StoredCredentialsPolicy::Use && url.protocolIsInHTTPFamily()) {
+         m_user = url.user();
+@@ -509,6 +515,11 @@ static bool privateTokenChallengeIsForRequest(const String& challenge, NSURLRequ
+ {
+     if (!m_sessionWrapper || !m_task)
+         return false;
++    // The retry is a new task, made past the gate the first one passed: it asks again, as a resumed
++    // download does. Refused, the page gets the first answer.
++    CheckedPtr session = networkSession();
++    if (!session || !BP::TicketGate::allowsNetwork(session->networkProcess(), session->sessionID()))
++        return false;
+     RetainPtr current = [m_task currentRequest];
+     RetainPtr request = adoptNS([current mutableCopy]);
+     if (!request)
+--- a/Source/WebKit/NetworkProcess/cocoa/NetworkProcessCocoa.mm
++++ b/Source/WebKit/NetworkProcess/cocoa/NetworkProcessCocoa.mm
+@@ -32,6 +32,7 @@
+ #import "Logging.h"
+ #import "NetworkCache.h"
+ #import "NetworkProcessCreationParameters.h"
++#import <bp/BPSealedABI.h>
+ #import "NetworkResourceLoader.h"
+ #import "NetworkSessionCocoa.h"
+ #import "NetworkStorageManager.h"
+@@ -208,6 +209,16 @@ static void blockNetworkAccessIfNeeded(IPC::Connection* parentProcessConnection)
+     if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID))) {
+         for (NSString *host in protect(networkSession->hstsStorage()).get().nonPreloadedHosts)
+             hostNames.add(host);
++        // A sealed session's record names the same hosts; it is read too, so a host is never left out of a removal.
++        RetainPtr storage = networkSession->hstsStorage();
++        Vector<char> names(bp_sealed_hsts_hosts((__bridge void*)storage.get(), nullptr, 0));
++        bp_sealed_hsts_hosts((__bridge void*)storage.get(), names.mutableSpan().data(), names.size());
++        for (size_t start = 0, at = 0; at < names.size(); at++) {
++            if (names[at])
++                continue;
++            hostNames.add(String::fromUTF8(byteCast<char8_t>(names.span().subspan(start, at - start))));
++            start = at + 1;
++        }
+     }
+     return hostNames;
+ }
+@@ -215,8 +226,10 @@ static void blockNetworkAccessIfNeeded(IPC::Connection* parentProcessConnection)
+ void NetworkProcess::deleteHSTSCacheForHostNames(PAL::SessionID sessionID, const Vector<String>& hostNames)
+ {
+     if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID))) {
+-        for (auto& hostName : hostNames)
++        for (auto& hostName : hostNames) {
+             [protect(networkSession->hstsStorage()).get() resetHSTSForHost:hostName.createNSString().get()];
++            bp_sealed_hsts_remove((__bridge void*)networkSession->hstsStorage(), reinterpret_cast<const char*>(hostName.utf8().data()));
++        }
+     }
+ }
+ 
+@@ -224,8 +237,10 @@ static void blockNetworkAccessIfNeeded(IPC::Connection* parentProcessConnection)
+ {
+     NSTimeInterval timeInterval = modifiedSince.secondsSinceEpoch().seconds();
+     RetainPtr date = [NSDate dateWithTimeIntervalSince1970:timeInterval];
+-    if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID)))
++    if (CheckedPtr networkSession = downcast<NetworkSessionCocoa>(this->networkSession(sessionID))) {
+         [protect(networkSession->hstsStorage()).get() resetHSTSHostsSinceDate:date.get()];
++        bp_sealed_hsts_clear_since((__bridge void*)networkSession->hstsStorage(), timeInterval);
++    }
+ }
+ 
+ void NetworkProcess::clearDiskCache(WallTime modifiedSince, CompletionHandler<void()>&& completionHandler)
+@@ -274,6 +289,8 @@ void saveCookies(NSHTTPCookieStorage *cookieStorage, CompletionHandler<void()>&&
+         return completionHandler();
+ 
+     RetainPtr cookieStorage = networkStorageSession->nsCookieStorage();
++    bp_sealed_cookie_jar_flush((__bridge void*)cookieStorage.get());
++    bp_sealed_hsts_flush();
+     saveCookies(cookieStorage.get(), WTF::move(completionHandler));
+ }
+ 
+--- a/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm
++++ b/Source/WebKit/NetworkProcess/cocoa/NetworkSessionCocoa.mm
+@@ -33,6 +33,8 @@
+ #import "Download.h"
+ #import "LegacyCustomProtocolManager.h"
+ #import "Logging.h"
++#import "NetworkProcess/bp/TicketGate.h"
++#import <bp/BPSealedABI.h>
+ #import "NetworkDataTaskBlob.h"
+ #import "NetworkDataTaskCocoa.h"
+ #import "NetworkLoad.h"
+@@ -406,6 +408,9 @@ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task willPer
+ {
+     auto taskIdentifier = task.taskIdentifier;
+     LOG(NetworkSession, "%zu willPerformHTTPRedirection from %s to %s", taskIdentifier, response.URL.absoluteString.UTF8String, request.URL.absoluteString.UTF8String);
++    // BrowserPilot: a sealed session's own HSTS record notes the answer as CFNetwork's store does.
++    if (auto* sessionCocoa = [self sessionFromTask:task])
++        bp_sealed_hsts_note_response((__bridge void*)sessionCocoa->hstsStorage(), (__bridge void*)response);
+ 
+     if (RefPtr networkDataTask = [self existingTask:task]) {
+         bool shouldIgnoreHSTS = false;
+@@ -592,6 +597,37 @@ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didRece
+     if ([challenge.protectionSpace.authenticationMethod isEqualToString:NSURLAuthenticationMethodServerTrust]) {
+         sessionCocoa->setClientAuditToken(challenge);
+ 
++        // BrowserPilot: behind the session's exit trustd fetches nothing for this trust; an
++        // issuer the server left out comes through the exit first, and the challenge is then taken again from the top.
++        // A trust whose fetching cannot be turned off is refused, never evaluated with it on.
++        if (!bp_sealed_route_allows_own_dial(sessionCocoa->sessionID().toUInt64())) {
++            RetainPtr bpProxies = adoptNS([[NSMutableArray alloc] init]);
++            for (auto& proxy : sessionCocoa->proxyConfigs())
++                [bpProxies addObject:proxy.get()];
++            auto bpResume = makeBlockPtr([delegate = retainPtr(self), session = retainPtr(session), task = retainPtr(task), challenge = retainPtr(challenge), completionHandler = makeBlockPtr(completionHandler)] {
++                [delegate.get() URLSession:session.get() task:task.get() didReceiveChallenge:challenge.get() completionHandler:completionHandler.get()];
++            });
++            int bpTaken = bp_sealed_trust_take_checked(sessionCocoa->sessionID().toUInt64(), (__bridge void*)challenge.protectionSpace.serverTrust, (__bridge void*)bpProxies.get(), BP::TicketGate::allowsNetwork(sessionCocoa->networkProcess(), sessionCocoa->sessionID()), (__bridge void*)bpResume.get());
++            if (bpTaken > 0)
++                return;
++            if (bpTaken < 0)
++                return completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
++        }
++
++        // BrowserPilot: a session of someone other than the profile's owner takes a chain only when it ends at a system anchor, never
++        // at one the Mac's user or admin trusted. The trust is evaluated first; the challenge is then taken again from
++        // the top with the verdict on it, and a refused one is cancelled as any untrusted certificate is.
++        if (bp_sealed_session_is_member(sessionCocoa->sessionID().toUInt64())) {
++            auto bpResume = makeBlockPtr([delegate = retainPtr(self), session = retainPtr(session), task = retainPtr(task), challenge = retainPtr(challenge), completionHandler = makeBlockPtr(completionHandler)] {
++                [delegate.get() URLSession:session.get() task:task.get() didReceiveChallenge:challenge.get() completionHandler:completionHandler.get()];
++            });
++            int bpChecked = bp_sealed_trust_member_take(sessionCocoa->sessionID().toUInt64(), (__bridge void*)challenge, (__bridge void*)challenge.protectionSpace.serverTrust, (__bridge void*)bpResume.get());
++            if (bpChecked > 0)
++                return;
++            if (bpChecked < 0)
++                return completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
++        }
++
+         negotiatedLegacyTLS = checkForLegacyTLS(task._incompleteTaskMetrics.transactionMetrics.lastObject);
+         if (negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes && task._preconnect)
+             return completionHandler(NSURLSessionAuthChallengeCancelAuthenticationChallenge, nil);
+@@ -758,6 +794,9 @@ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didComp
+ - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didFinishCollectingMetrics:(NSURLSessionTaskMetrics *)metrics
+ {
+     LOG(NetworkSession, "%zu didFinishCollectingMetrics", task.taskIdentifier);
++    // BrowserPilot: what the task carried over the network, for the session's traffic counter.
++    if (auto* sessionCocoa = [self sessionFromTask:task])
++        bp_sealed_traffic_add_metrics(sessionCocoa->sessionID().toUInt64(), (__bridge void*)task, (__bridge void*)metrics);
+     if (auto networkDataTask = [self existingTask:task]) {
+         RetainPtr<NSArray<NSURLSessionTaskTransactionMetrics *>> transactionMetrics = metrics.transactionMetrics;
+         RetainPtr<NSURLSessionTaskTransactionMetrics> m = transactionMetrics.get().lastObject;
+@@ -865,6 +904,9 @@ - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)data
+ {
+     auto taskIdentifier = dataTask.taskIdentifier;
+     LOG(NetworkSession, "%zu didReceiveResponse", taskIdentifier);
++    // BrowserPilot: a sealed session's own HSTS record notes the answer as CFNetwork's store does.
++    if (auto* sessionCocoa = [self sessionFromTask:dataTask])
++        bp_sealed_hsts_note_response((__bridge void*)sessionCocoa->hstsStorage(), (__bridge void*)response);
+     if (auto networkDataTask = [self existingTask:dataTask]) {
+         ASSERT(RunLoop::isMain());
+ 
+@@ -1154,10 +1196,19 @@ - (void)URLSession:(NSURLSession *)session webSocketTask:(NSURLSessionWebSocketT
+ 
+     RetainPtr configuration = configurationForSessionID(m_sessionID, networkProcess.isParentProcessFullWebBrowserOrRunningTest());
+ 
+-    if (!m_sessionID.isEphemeral())
++    // A sealed session keeps a page's Blob data in memory, as an ephemeral one does: a mapped file would hold its plain
++    // bytes on disk, outside the store.
++    if (!m_sessionID.isEphemeral() && !BP::TicketGate::storeIsSealed(parameters))
+         m_blobRegistry.setFileDirectory(FileSystem::createTemporaryDirectory(@"BlobRegistryFiles"));
+ 
+-    if (!!parameters.hstsStorageDirectory && !m_sessionID.isEphemeral()) {
++    // A sealed session's HSTS is in memory, given the layer's snapshot of earlier opens; the snapshot is its only copy
++    // on disk.
++    if (BP::TicketGate::storeIsSealed(parameters)) {
++        if (void* storage = bp_sealed_hsts_storage(nullptr))
++            configuration.get()._hstsStorage = adoptNS(static_cast<_NSHSTSStorage *>(storage)).get();
++        else
++            RELEASE_LOG_FAULT(NetworkSession, "NetworkSessionCocoa: CFNetwork has no in-memory HSTS store for a sealed session");
++    } else if (!!parameters.hstsStorageDirectory && !m_sessionID.isEphemeral()) {
+         SandboxExtension::consumePermanently(parameters.hstsStorageDirectoryExtensionHandle);
+         configuration.get()._hstsStorage = adoptNS([[_NSHSTSStorage alloc] initPersistentStoreWithURL:adoptNS([[NSURL alloc] initFileURLWithPath:parameters.hstsStorageDirectory.createNSString().get() isDirectory:YES]).get()]).get();
+     }
+@@ -1270,6 +1321,9 @@ - (void)URLSession:(NSURLSession *)session webSocketTask:(NSURLSessionWebSocketT
+         resourceLoadStatistics->setManagedDomains(HashSet<WebCore::RegistrableDomain> { parameters.resourceLoadStatisticsParameters.managedDomains }, [] { });
+ #endif
+ 
++    // Every session's route is known from its making: it names no exit until its exits are put on.
++    bp_sealed_route_set(m_sessionID.toUInt64(), 0, true);
++
+ #if HAVE(NW_PROXY_CONFIG)
+     if (parameters.proxyConfigData)
+         setProxyConfigData(*parameters.proxyConfigData);
+@@ -1654,6 +1708,8 @@ - (void)URLSession:(NSURLSession *)session webSocketTask:(NSURLSessionWebSocketT
+ 
+ RefPtr<WebSocketTask> NetworkSessionCocoa::createWebSocketTask(WebPageProxyIdentifier webPageProxyID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, NetworkSocketChannel& channel, const WebCore::ResourceRequest& request, const String& protocol, const WebCore::ClientOrigin& clientOrigin, bool hadMainFrameMainResourcePrivateRelayed, bool allowPrivacyProxy, OptionSet<WebCore::AdvancedPrivacyProtections> advancedPrivacyProtections, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, WebCore::IsInitiatedByDedicatedWorker isInitiatedByDedicatedWorker)
+ {
++    if (!BP::TicketGate::allowsNetwork(networkProcess(), sessionID()))
++        return nullptr;
+     ASSERT(!request.hasHTTPHeaderField(WebCore::HTTPHeaderName::SecWebSocketProtocol));
+     RetainPtr nsRequest = request.nsURLRequest(WebCore::HTTPBodyUpdatePolicy::DoNotUpdateHTTPBody);
+     if (!nsRequest || ![nsRequest URL])
+@@ -1906,6 +1962,12 @@ void completeWithBlockedError()
+         protect(networkProcess().parentProcessConnection())->send(Messages::NetworkProcessProxy::DataTaskDidCompleteWithError(identifier, cannotShowURLError(request)), 0);
+         return;
+     }
++    // The UI process's own request with the session is a task made here, outside NetworkDataTaskCocoa: the same gate.
++    if (!BP::TicketGate::allowsNetwork(networkProcess(), sessionID())) {
++        completionHandler(identifier);
++        protect(networkProcess().parentProcessConnection())->send(Messages::NetworkProcessProxy::DataTaskDidCompleteWithError(identifier, blockedError(request)), 0);
++        return;
++    }
+ 
+     auto session = sessionWrapperForTask(pageID, request, WebCore::StoredCredentialsPolicy::Use, std::nullopt)->session;
+     RetainPtr task = [session dataTaskWithRequest:nsRequest.get()];
+@@ -2065,6 +2127,7 @@ void completeWithBlockedError()
+         return;
+ 
+     m_nwProxyConfigs.clear();
++    bp_sealed_route_set(m_sessionID.toUInt64(), 0, true);
+ 
+     RetainPtr<NSMutableSet> contexts = adoptNS([[NSMutableSet alloc] init]);
+     forEachSessionWrapper([&contexts](SessionWrapper& sessionWrapper) {
+@@ -2083,10 +2146,16 @@ void completeWithBlockedError()
+     auto* addProxy = nw_context_add_proxyPtr();
+     auto* createProxyConfig = nw_proxy_config_create_with_agent_dataPtr();
+     auto* requiresHTTPProtocols = nw_proxy_config_stack_requires_http_protocolsPtr();
+-    if (!clearProxies || !addProxy || !createProxyConfig || !requiresHTTPProtocols)
++    if (!clearProxies || !addProxy || !createProxyConfig || !requiresHTTPProtocols) {
++        // The exits the store names cannot be put on: without them the session would go out directly, so it reaches
++        // nothing.
++        WTFLogAlways("BrowserPilot: the session %llu reaches no network: a system function to put its proxies on is missing", static_cast<unsigned long long>(m_sessionID.toUInt64()));
++        bp_sealed_route_set(m_sessionID.toUInt64(), proxyConfigurations.size(), false);
+         return;
++    }
+ 
+     m_nwProxyConfigs.clear();
++    bool everyMade = true;
+ 
+     // If any of the proxies pass the `nw_proxy_config_stack_requires_http_protocols` check,
+     // then we cannot set the proxy on the live nw_context_t and instead must destroy and recreate the NSURLSession
+@@ -2101,12 +2170,19 @@ void completeWithBlockedError()
+         // This is correct but static analysis does not seem to recognize that `createProxyConfig` returns
+         // a +1 value.
+         SUPPRESS_RETAINPTR_CTOR_ADOPT auto nwProxyConfig = adoptNS(createProxyConfig(config.first.span().data(), config.first.size(), identifier));
++        if (!nwProxyConfig) {
++            everyMade = false;
++            continue;
++        }
+ 
+         if (requiresHTTPProtocols(nwProxyConfig.get()))
+             recreateSessions = true;
+ 
+         m_nwProxyConfigs.append(WTF::move(nwProxyConfig));
+     }
++    if (!everyMade)
++        WTFLogAlways("BrowserPilot: the session %llu reaches no network: one of its proxies was not made", static_cast<unsigned long long>(m_sessionID.toUInt64()));
++    bp_sealed_route_set(m_sessionID.toUInt64(), proxyConfigurations.size(), everyMade);
+ 
+     if (recreateSessions) {
+         forEachSessionWrapper([this](SessionWrapper& sessionWrapper) {
+--- a/Source/WebKit/NetworkProcess/cocoa/WebSocketTaskCocoa.mm
++++ b/Source/WebKit/NetworkProcess/cocoa/WebSocketTaskCocoa.mm
+@@ -37,11 +37,20 @@
+ #import <wtf/BlockPtr.h>
+ #import <wtf/TZoneMallocInlines.h>
+ #import <wtf/cocoa/SpanCocoa.h>
++#import <bp/BPSealedABI.h>
+ 
+ namespace WebKit {
+ 
+ using namespace WebCore;
+ 
++// BrowserPilot: a message's payload for its session's traffic counter. The handshake is counted with the
++// session's loads (NetworkSessionCocoa), a frame's few header bytes nowhere.
++static void bpCountSent(WebSocketTask& task, uint64_t up)
++{
++    if (auto* session = task.networkSession())
++        bp_sealed_traffic_add(session->sessionID().toUInt64(), 0, up);
++}
++
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(WebSocketTask);
+ 
+ Ref<WebSocketTask> WebSocketTask::create(NetworkSocketChannel& channel, WebPageProxyIdentifier webProxyPageID, std::optional<WebCore::FrameIdentifier> frameID, std::optional<WebCore::PageIdentifier> pageID, WeakPtr<SessionSet>&& sessionSet, const WebCore::ResourceRequest& request, const WebCore::ClientOrigin& clientOrigin, RetainPtr<NSURLSessionWebSocketTask>&& task, WebCore::StoredCredentialsPolicy storedCredentialsPolicy, IsInitiatedByDedicatedWorker isInitiatedByDedicatedWorker)
+@@ -107,6 +116,8 @@
+             protectedThis->didClose(WebCore::ThreadableWebSocketChannel::CloseEventCodeAbnormalClosure, emptyString());
+             return;
+         }
++        if (auto* session = protectedThis->networkSession())
++            bp_sealed_traffic_add_message(session->sessionID().toUInt64(), (__bridge void*)message);
+         if (message.type == NSURLSessionWebSocketMessageTypeString)
+             channel->didReceiveText(message.string);
+         else
+@@ -171,6 +182,7 @@
+         return;
+     }
+     auto message = adoptNS([[NSURLSessionWebSocketMessage alloc] initWithString:text.get()]);
++    bpCountSent(*this, utf8String.size());
+     [m_task sendMessage:message.get() completionHandler:makeBlockPtr([callback = WTF::move(callback)](NSError * _Nullable) mutable {
+         callback();
+     }).get()];
+@@ -180,6 +192,7 @@
+ {
+     RetainPtr nsData = toNSData(data);
+     auto message = adoptNS([[NSURLSessionWebSocketMessage alloc] initWithData:nsData.get()]);
++    bpCountSent(*this, data.size());
+     [m_task sendMessage:message.get() completionHandler:makeBlockPtr([callback = WTF::move(callback)](NSError * _Nullable) mutable {
+         callback();
+     }).get()];
+--- a/Source/WebKit/NetworkProcess/mac/NetworkProcessMac.mm
++++ b/Source/WebKit/NetworkProcess/mac/NetworkProcessMac.mm
+@@ -28,6 +28,7 @@
+ 
+ #if PLATFORM(MAC) || PLATFORM(MACCATALYST)
+ 
++#import "Logging.h"
+ #import "NetworkCache.h"
+ #import "NetworkProcessCreationParameters.h"
+ #import "NetworkResourceLoader.h"
+@@ -36,6 +37,7 @@
+ #import "SecItemShim.h"
+ #import "WKFoundation.h"
+ #import <WebCore/CertificateInfo.h>
++#import <bp/BPSealedABI.h>
+ #import <WebCore/LocalizedStrings.h>
+ #import <notify.h>
+ #import <pal/spi/cf/CFNetworkSPI.h>
+@@ -79,7 +81,32 @@
+ 
+     sandboxParameters.setOverrideSandboxProfilePath(makeString(String([webKitBundle resourcePath]), "/com.apple.WebKit.NetworkProcess.sb"_s));
+ 
++    // BrowserPilot: the lock the profile process launched this process with. A value that does not read
++    // still locks, to no port at all.
++    auto lock = parameters.extraInitializationData.find<HashTranslatorASCIILiteral>("bp-network-lock"_s);
++    bool locked = lock != parameters.extraInitializationData.end();
++    std::array<uint16_t, BP_SEALED_NETWORK_LOCK_TCP_MAX> tcp { };
++    size_t tcpCount = 0;
++    uint16_t udp = 0;
++    if (locked)
++        bp_sealed_network_lock_decode(lock->value.utf8().legacyCStringPointer(), tcp.data(), &tcpCount, &udp);
++    // 0 names no port: the profile tests it, as an empty parameter would not reach it.
++    auto port = [](uint16_t value) {
++        return String::number(value).utf8();
++    };
++    sandboxParameters.addParameter("BP_NETWORK_LOCK"_s, CString(locked ? "YES"_s : "NO"_s));
++    sandboxParameters.addParameter("BP_LOCK_TCP_0"_s, port(tcp[0]));
++    sandboxParameters.addParameter("BP_LOCK_TCP_1"_s, port(tcp[1]));
++    sandboxParameters.addParameter("BP_LOCK_TCP_2"_s, port(tcp[2]));
++    sandboxParameters.addParameter("BP_LOCK_TCP_3"_s, port(tcp[3]));
++    sandboxParameters.addParameter("BP_LOCK_UDP"_s, port(udp));
++    static_assert(BP_SEALED_NETWORK_LOCK_TCP_MAX == 4);
++
+     AuxiliaryProcess::initializeSandbox(parameters, sandboxParameters);
++
++    // Without the kernel's refusal no session of this process reaches an exit (bp_sealed_route_set).
++    if (locked && !bp_sealed_network_lock_confirm())
++        RELEASE_LOG_FAULT(Process, "BrowserPilot: the network lock is not in force; sessions behind an exit reach nothing");
+ }
+ 
+ void NetworkProcess::platformTerminate()
+--- a/Source/WebKit/NetworkProcess/mac/com.apple.WebKit.NetworkProcess.sb.in
++++ b/Source/WebKit/NetworkProcess/mac/com.apple.WebKit.NetworkProcess.sb.in
+@@ -897,3 +897,20 @@
+     (allow mach-lookup
+         (global-name "com.apple.imagent.EnhancedLinkSecurityStore")))
+ #endif
++
++;; BrowserPilot: the lock of a profile behind an exit, last so that it overrides every rule above. The
++;; process connects to the loopback ports of its relay and nowhere else; the system resolver and multicast DNS
++;; registration are closed to it. A port parameter of 0 names no port.
++(when (equal? (param "BP_NETWORK_LOCK") "YES")
++    (deny network-outbound
++        (remote ip)
++        (literal "/private/var/run/mDNSResponder"))
++    (deny mach-lookup
++        (global-name "com.apple.dnssd.service"))
++    (for-each
++        (lambda (port)
++            (if (not (equal? port "0"))
++                (allow network-outbound (remote tcp (string-append "localhost:" port)))))
++        (list (param "BP_LOCK_TCP_0") (param "BP_LOCK_TCP_1") (param "BP_LOCK_TCP_2") (param "BP_LOCK_TCP_3")))
++    (if (not (equal? (param "BP_LOCK_UDP") "0"))
++        (allow network-outbound (remote udp (string-append "localhost:" (param "BP_LOCK_UDP"))))))
+--- a/Source/WebKit/NetworkProcess/storage/CacheStorageDiskStore.cpp
++++ b/Source/WebKit/NetworkProcess/storage/CacheStorageDiskStore.cpp
+@@ -31,6 +31,7 @@
+ #include "NetworkCacheCoders.h"
+ #include <WebCore/DOMCacheEngine.h>
+ #include <WebCore/ResourceResponse.h>
++#include <WebCore/SealedFileSystem.h>
+ #include <wtf/PageBlock.h>
+ #include <wtf/RefCounted.h>
+ #include <wtf/Scope.h>
+@@ -47,6 +48,10 @@ static constexpr auto recordsDirectoryName = "Records"_s;
+ static constexpr auto blobsDirectoryName = "Blobs"_s;
+ static constexpr auto blobSuffix = "-blob"_s;
+ static const unsigned currentVersion = 16;
++// A sealed store's record (key, headers, a body of at most a page) is read whole under this limit.
++static constexpr uint64_t sealedRecordLimit = 1024 * 1024;
++// A body is handed to the page whole as shared pages, as the map of a plain body file is; the limit only names one.
++static constexpr uint64_t sealedBodyLimit = 4ull * 1024 * 1024 * 1024;
+ 
+ std::span<const uint8_t> CacheStorageDiskStore::SafeFileData::span() const
+ {
+@@ -73,6 +78,11 @@ CacheStorageDiskStore::SafeFileData::operator bool() const
+ 
+ CacheStorageDiskStore::SafeFileData CacheStorageDiskStore::SafeFileData::read(const String& filePath)
+ {
++    if (BP::SealedFileSystem::holds(filePath)) {
++        if (auto mapped = BP::SealedFileSystem::readMapped(filePath, filePath.endsWith(blobSuffix) ? sealedBodyLimit : sealedRecordLimit))
++            return { WTF::move(*mapped) };
++        return { std::monostate() };
++    }
+     bool canMapFile = true;
+     if (!FileSystem::isSafeToUseMemoryMapForPath(filePath)) {
+         canMapFile = FileSystem::makeSafeToUseMemoryMapForPath(filePath);
+@@ -156,7 +166,7 @@ Ref<CacheStorageDiskStore> CacheStorageDiskStore::create(const String& cacheName
+ CacheStorageDiskStore::CacheStorageDiskStore(const String& cacheName, const String& path, Ref<WorkQueue>&& queue)
+     : m_cacheName(cacheName)
+     , m_path(path)
+-    , m_salt(valueOrDefault(FileSystem::readOrMakeSalt(saltFilePath())))
++    , m_salt(valueOrDefault(BP::SealedFileSystem::readOrMakeSalt(saltFilePath())))
+     , m_callbackQueue(WTF::move(queue))
+     , m_ioQueue(WorkQueue::create("com.apple.WebKit.CacheStorageCache"_s))
+ {
+@@ -575,13 +585,15 @@ void CacheStorageDiskStore::writeRecords(Vector<CacheStorageRecord>&& records, W
+             auto recordData = recordDatas[index];
+             auto recordBlobData = recordBlobDatas[index];
+             FileSystem::makeAllDirectories(FileSystem::parentPath(recordFile));
++            // A sealed store's record and body are immutable files.
++            bool sealed = BP::SealedFileSystem::holds(recordFile);
+             if (!recordBlobData.isEmpty())  {
+-                if (!FileSystem::overwriteEntireFile(recordBlobFilePath(recordFile), recordBlobData)) {
++                if (sealed ? !BP::SealedFileSystem::write(recordBlobFilePath(recordFile), recordBlobData.span()) : !FileSystem::overwriteEntireFile(recordBlobFilePath(recordFile), recordBlobData)) {
+                     result = false;
+                     continue;
+                 }
+             }
+-            if (!FileSystem::overwriteEntireFile(recordFile, recordData))
++            if (sealed ? recordData.size() > sealedRecordLimit || !BP::SealedFileSystem::write(recordFile, recordData.span()) : !FileSystem::overwriteEntireFile(recordFile, recordData))
+                 result = false;
+         }
+ 
+--- a/Source/WebKit/NetworkProcess/storage/CacheStorageManager.cpp
++++ b/Source/WebKit/NetworkProcess/storage/CacheStorageManager.cpp
+@@ -29,6 +29,7 @@
+ #include "CacheStorageCache.h"
+ #include "CacheStorageRegistry.h"
+ #include <WebCore/ClientOrigin.h>
++#include <WebCore/SealedFileSystem.h>
+ #include <WebCore/StorageUtilities.h>
+ #include <wtf/Borrow.h>
+ #include <wtf/CallbackAggregator.h>
+@@ -50,6 +51,9 @@ static uint64_t nextUpdateNumber()
+     return ++currentUpdateNumber;
+ }
+ 
++// A sealed store's caches list and size file are immutable files read whole.
++static constexpr uint64_t sealedServiceFileLimit = 1024 * 1024;
++
+ static std::optional<Vector<std::pair<String, String>>> readCachesList(const String& cachesListDirectoryPath)
+ {
+     Vector<std::pair<String, String>> result;
+@@ -60,7 +64,7 @@ static std::optional<Vector<std::pair<String, String>>> readCachesList(const Str
+     if (!FileSystem::fileExists(cachesListFilePath))
+         return result;
+ 
+-    auto cachesList = FileSystem::readEntireFile(cachesListFilePath);
++    auto cachesList = BP::SealedFileSystem::holds(cachesListFilePath) ? BP::SealedFileSystem::read(cachesListFilePath, sealedServiceFileLimit) : FileSystem::readEntireFile(cachesListFilePath);
+     if (!cachesList)
+         return std::nullopt;
+ 
+@@ -112,6 +116,8 @@ static bool writeCachesList(const String& cachesListDirectoryPath, const Vector<
+         encoder << caches[index]->uniqueName();
+     }
+ 
++    if (BP::SealedFileSystem::holds(cachesListFilePath))
++        return BP::SealedFileSystem::write(cachesListFilePath, encoder.span());
+     FileSystem::overwriteEntireFile(cachesListFilePath, encoder.span());
+     return true;
+ }
+@@ -125,7 +131,7 @@ static std::optional<uint64_t> readSizeFile(const String& sizeDirectoryPath)
+     if (!FileSystem::fileExists(sizeFilePath))
+         return std::nullopt;
+ 
+-    auto buffer = FileSystem::readEntireFile(sizeFilePath);
++    auto buffer = BP::SealedFileSystem::holds(sizeFilePath) ? BP::SealedFileSystem::read(sizeFilePath, sealedServiceFileLimit) : FileSystem::readEntireFile(sizeFilePath);
+     if (!buffer)
+         return std::nullopt;
+ 
+@@ -139,6 +145,8 @@ static bool writeSizeFile(const String& sizeDirectoryPath, uint64_t size)
+ 
+     auto sizeFilePath = FileSystem::pathByAppendingComponent(sizeDirectoryPath, sizeFileName);
+     auto value = String::number(size).utf8();
++    if (BP::SealedFileSystem::holds(sizeFilePath))
++        return BP::SealedFileSystem::write(sizeFilePath, byteCast<uint8_t>(value.span()));
+     return !!FileSystem::overwriteEntireFile(sizeFilePath, byteCast<uint8_t>(value.span()));
+ }
+ 
+@@ -155,7 +163,7 @@ static FileSystem::Salt readOrMakeSalt(const String& saltPath)
+     if (saltPath.isEmpty())
+         return { };
+ 
+-    return valueOrDefault(FileSystem::readOrMakeSalt(saltPath));
++    return valueOrDefault(BP::SealedFileSystem::readOrMakeSalt(saltPath));
+ }
+ 
+ WTF_MAKE_TZONE_ALLOCATED_IMPL(CacheStorageManager);
+@@ -212,7 +220,7 @@ static uint64_t getDirectorySize(const String& originDirectory)
+             }
+             continue;
+         }
+-        directorySize += FileSystem::fileSize(path).value_or(0);
++        directorySize += BP::SealedFileSystem::logicalFileSize(path, FileSystem::fileSize(path).value_or(0));
+     }
+     return directorySize;
+ }
+--- a/Source/WebKit/NetworkProcess/storage/FileSystemStorageHandle.cpp
++++ b/Source/WebKit/NetworkProcess/storage/FileSystemStorageHandle.cpp
+@@ -32,10 +32,18 @@
+ #include <WebCore/ClientOrigin.h>
+ #include <WebCore/FileSystemWriteCloseReason.h>
+ #include <WebCore/FileSystemWriteCommandType.h>
++#include <WebCore/SealedFileSystem.h>
++#include <array>
++#include <bp/BPSealedABI.h>
+ #include <wtf/FileSystem.h>
+ #include <wtf/Scope.h>
+ #include <wtf/TZoneMallocInlines.h>
+ 
++void BP::SealedOPFSWritableClose::operator()(bp_sealed_opfs_writable* stream) const
++{
++    bp_sealed_opfs_writable_close(stream);
++}
++
+ namespace WebKit {
+ 
+ constexpr uint64_t defaultInitialCapacity = 1 * MB;
+@@ -227,6 +235,17 @@ std::expected<FileSystemSyncAccessHandleInfo, FileSystemStorageError> FileSystem
+             manager->releaseLockForFile(m_path);
+     });
+ 
++    auto sealedPath = FileSystem::fileSystemRepresentation(m_path);
++    std::optional<Vector<uint8_t>> sealedKey;
++    if (bp_sealed_store_holds(sealedPath.legacyCStringPointer())) {
++        // Room for any key the layer's core makes.
++        std::array<uint8_t, 256> key;
++        size_t keyLength = 0;
++        if (!bp_sealed_opfs_prepare(sealedPath.legacyCStringPointer(), key.data(), key.size(), &keyLength))
++            return makeUnexpected(FileSystemStorageError::Unknown);
++        sealedKey = Vector<uint8_t>(std::span<const uint8_t>(key).first(keyLength));
++    }
++
+     auto handle = FileSystem::openFile(m_path, FileSystem::FileOpenMode::ReadWrite);
+     if (!handle)
+         return makeUnexpected(FileSystemStorageError::Unknown);
+@@ -240,7 +259,7 @@ std::expected<FileSystemSyncAccessHandleInfo, FileSystemStorageError> FileSystem
+     ASSERT(!m_activeSyncAccessHandle);
+     m_activeSyncAccessHandle = SyncAccessHandleInfo { WebCore::FileSystemSyncAccessHandleIdentifier::generate() };
+     uint64_t initialCapacity = valueOrDefault(FileSystem::fileSize(m_path));
+-    return FileSystemSyncAccessHandleInfo { m_activeSyncAccessHandle->identifier, WTF::move(*ipcHandle), initialCapacity };
++    return FileSystemSyncAccessHandleInfo { m_activeSyncAccessHandle->identifier, WTF::move(*ipcHandle), initialCapacity, sealedKey.value_or(Vector<uint8_t> { }) };
+ }
+ 
+ std::optional<FileSystemStorageError> FileSystemStorageHandle::closeSyncAccessHandle(WebCore::FileSystemSyncAccessHandleIdentifier accessHandleIdentifier)
+@@ -277,6 +296,16 @@ std::expected<WebCore::FileSystemWritableFileStreamIdentifier, FileSystemStorage
+             manager->releaseLockForFile(m_path);
+     });
+ 
++    if (auto sealedTarget = FileSystem::fileSystemRepresentation(m_path); bp_sealed_store_holds(sealedTarget.legacyCStringPointer())) {
++        std::unique_ptr<bp_sealed_opfs_writable, BP::SealedOPFSWritableClose> writable { bp_sealed_opfs_writable_create(sealedTarget.legacyCStringPointer(), keepExistingData) };
++        if (!writable)
++            return makeUnexpected(FileSystemStorageError::Unknown);
++        auto streamIdentifier = WebCore::FileSystemWritableFileStreamIdentifier::generate();
++        isLockReleaseNeeded = false;
++        m_activeWritableFiles.add(streamIdentifier, FileHandleWithPath { { }, { }, WTF::move(writable) });
++        return streamIdentifier;
++    }
++
+     auto path = FileSystem::createTemporaryFile("FileSystemWritableStream"_s);
+     if (keepExistingData)
+         FileSystem::copyFile(path, m_path);
+@@ -306,6 +335,14 @@ std::optional<FileSystemStorageError> FileSystemStorageHandle::closeWritable(Web
+ 
+     manager->releaseLockForFile(m_path);
+ 
++    if (activeWritableFile.sealed) {
++        if (reason == WebCore::FileSystemWriteCloseReason::Aborted)
++            return std::nullopt;
++        if (!bp_sealed_opfs_writable_commit(activeWritableFile.sealed.get()))
++            return FileSystemStorageError::Unknown;
++        return std::nullopt;
++    }
++
+     if (reason == WebCore::FileSystemWriteCloseReason::Aborted) {
+         activeWritableFile.handle = { };
+         FileSystem::deleteFile(activeWritableFile.path);
+@@ -330,6 +367,23 @@ std::optional<FileSystemStorageError> FileSystemStorageHandle::executeCommandFor
+     if (hasDataError)
+         return FileSystemStorageError::InvalidDataType;
+ 
++    if (auto& sealed = activeWritableFile.sealed) {
++        switch (type) {
++        case WebCore::FileSystemWriteCommandType::Write:
++            return bp_sealed_opfs_writable_write(sealed.get(), dataBytes.data(), dataBytes.size(), !!position, position.value_or(0)) ? std::nullopt : std::optional { FileSystemStorageError::Unknown };
++        case WebCore::FileSystemWriteCommandType::Seek:
++            if (!position)
++                return FileSystemStorageError::MissingArgument;
++            return bp_sealed_opfs_writable_seek(sealed.get(), *position) ? std::nullopt : std::optional { FileSystemStorageError::Unknown };
++        case WebCore::FileSystemWriteCommandType::Truncate:
++            if (!size)
++                return FileSystemStorageError::MissingArgument;
++            return bp_sealed_opfs_writable_truncate(sealed.get(), *size) ? std::nullopt : std::optional { FileSystemStorageError::Unknown };
++        }
++        ASSERT_NOT_REACHED();
++        return FileSystemStorageError::Unknown;
++    }
++
+     switch (type) {
+     case WebCore::FileSystemWriteCommandType::Write: {
+         if (position) {
+@@ -386,7 +440,8 @@ std::optional<size_t> FileSystemStorageHandle::computeCommandSpace(WebCore::File
+ 
+     auto& activeWritableFile = iterator->value;
+ 
+-    auto fileSize = FileSystem::fileSize(m_path);
++    // A sealed store's file counts the length of its content, as the unsealed file's size is its content's.
++    auto fileSize = activeWritableFile.sealed ? BP::SealedFileSystem::contentLength(m_path) : FileSystem::fileSize(m_path);
+     if (!fileSize)
+         return { };
+ 
+@@ -397,7 +452,7 @@ std::optional<size_t> FileSystemStorageHandle::computeCommandSpace(WebCore::File
+     if (position)
+         writeStart = *position;
+     else {
+-        auto currentOffset = activeWritableFile.handle.seek(0, FileSystem::FileSeekOrigin::Current);
++        auto currentOffset = activeWritableFile.sealed ? std::optional<uint64_t> { bp_sealed_opfs_writable_position(activeWritableFile.sealed.get()) } : activeWritableFile.handle.seek(0, FileSystem::FileSeekOrigin::Current);
+         if (!currentOffset)
+             return { };
+         writeStart = *currentOffset;
+--- a/Source/WebKit/NetworkProcess/storage/FileSystemStorageHandle.h
++++ b/Source/WebKit/NetworkProcess/storage/FileSystemStorageHandle.h
+@@ -42,6 +42,15 @@ namespace IPC {
+ class SharedFileHandle;
+ }
+ 
++struct bp_sealed_opfs_writable;
++
++namespace BP {
++// Closes a sealed store's stream (FileSystemStorageHandle.cpp): the layer's header stays out of this one.
++struct SealedOPFSWritableClose {
++    void operator()(bp_sealed_opfs_writable*) const;
++};
++}
++
+ namespace WebCore {
+ struct ClientOrigin;
+ enum class FileSystemWriteCloseReason : bool;
+@@ -106,6 +115,8 @@ private:
+     struct FileHandleWithPath {
+         FileSystem::FileHandle handle;
+         String path;
++        // A sealed store's stream: its own file of the store in place of the handle and the path.
++        std::unique_ptr<bp_sealed_opfs_writable, BP::SealedOPFSWritableClose> sealed;
+     };
+ 
+     std::optional<SyncAccessHandleInfo> m_activeSyncAccessHandle;
+--- a/Source/WebKit/NetworkProcess/storage/NetworkStorageManager.cpp
++++ b/Source/WebKit/NetworkProcess/storage/NetworkStorageManager.cpp
+@@ -57,6 +57,7 @@
+ #include <WebCore/FileSystemHandleRecord.h>
+ #include <WebCore/IDBRequestData.h>
+ #include <WebCore/SWRegistrationDatabase.h>
++#include <WebCore/SealedFileSystem.h>
+ #include <WebCore/SecurityOriginData.h>
+ #include <WebCore/ServiceWorkerContextData.h>
+ #include <WebCore/StorageBlockingPolicy.h>
+@@ -241,7 +242,7 @@ NetworkStorageManager::NetworkStorageManager(NetworkProcess& process, PAL::Sessi
+         protectedThis->m_customServiceWorkerStoragePath = customServiceWorkerStoragePath;
+         if (!protectedThis->m_path.isEmpty()) {
+             auto saltPath = FileSystem::pathByAppendingComponent(protectedThis->m_path, "salt"_s);
+-            protectedThis->m_salt = valueOrDefault(FileSystem::readOrMakeSalt(saltPath));
++            protectedThis->m_salt = valueOrDefault(BP::SealedFileSystem::readOrMakeSalt(saltPath));
+         }
+         if (protectedThis->shouldManageServiceWorkerRegistrationsByOrigin())
+             protectedThis->migrateServiceWorkerRegistrationsToOrigins();
+@@ -744,7 +745,7 @@ void NetworkStorageManager::donePrepareForTimeBasedEviction(TimeBasedEvictionMod
+         IPC::Connection::send(*m_parentConnection, Messages::NetworkProcessProxy::DidPerformEvictionForDomains(m_sessionID, WTF::move(deletedDomains)), 0);
+ 
+     auto timestampFilePath = FileSystem::pathByAppendingComponent(m_path, lastTimeBasedEvictionTimestampFileName);
+-    if (!FileSystem::overwriteEntireFile(timestampFilePath, std::span<uint8_t> { }))
++    if (!BP::SealedFileSystem::writeMark(timestampFilePath))
+         RELEASE_LOG_ERROR(Storage, "%p - NetworkStorageManager::donePrepareForTimeBasedEviction sessionID=%" PRIu64 " failed to write eviction timestamp file", this, m_sessionID.toUInt64());
+ }
+ 
+@@ -923,7 +924,7 @@ bool NetworkStorageManager::persistOrigin(const WebCore::ClientOrigin& origin)
+         return false;
+     }
+ 
+-    return !!FileSystem::overwriteEntireFile(persistedFilePath(origin), std::span<uint8_t> { });
++    return BP::SealedFileSystem::writeMark(persistedFilePath(origin));
+ }
+ 
+ void NetworkStorageManager::persist(IPC::Connection& connection, const WebCore::ClientOrigin& origin, CompletionHandler<void(bool)>&& completionHandler)
+@@ -1452,6 +1453,10 @@ HashSet<WebCore::ClientOrigin> NetworkStorageManager::deleteDataOnDisk(OptionSet
+ {
+     ASSERT(!RunLoop::isMain());
+ 
++    // After a sealed store's last cut nothing of it is removed: ITP's late passes and eviction find it as it is.
++    if (!BP::SealedFileSystem::mayRemove(m_path))
++        return { };
++
+     // ServiceWorkerRegistrations are deleted through SWServer when origins may be active.
+     auto typesExcludingServiceWorkerRegistrations = types;
+     typesExcludingServiceWorkerRegistrations.remove(WebsiteDataType::ServiceWorkerRegistrations);
+@@ -1564,6 +1569,10 @@ void NetworkStorageManager::moveData(OptionSet<WebsiteDataType> types, WebCore::
+     workQueue().dispatch([this, protectedThis = Ref { *this }, types, source = crossThreadCopy(WTF::move(source)), target = crossThreadCopy(WTF::move(target)), completionHandler = WTF::move(completionHandler)]() mutable {
+         auto sourceOrigin = WebCore::ClientOrigin { source, source };
+         auto targetOrigin = WebCore::ClientOrigin { target, target };
++        if (!BP::SealedFileSystem::mayRemove(m_path)) {
++            RunLoop::mainSingleton().dispatch(WTF::move(completionHandler));
++            return;
++        }
+ 
+         {
+             CheckedRef targetOriginStorageManager = originStorageManager(targetOrigin);
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkMDNSRegister.cpp
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkMDNSRegister.cpp
+@@ -30,6 +30,10 @@
+ 
+ #include "Logging.h"
+ #include "NetworkConnectionToWebProcess.h"
++#if PLATFORM(COCOA)
++#include "NetworkProcess/bp/TicketGate.h"
++#include <bp/BPSealedABI.h>
++#endif
+ #include <wtf/UUID.h>
+ #include <wtf/text/MakeString.h>
+ 
+@@ -95,6 +99,13 @@ void NetworkMDNSRegister::unregisterMDNSNames(WebCore::ScriptExecutionContextIde
+         m_registeredNames.remove(name);
+ }
+ 
++void NetworkMDNSRegister::bpUnregisterAll()
++{
++    m_services.clear();
++    m_perDocumentRegisteredNames.clear();
++    m_registeredNames.clear();
++}
++
+ void NetworkMDNSRegister::closeAndForgetService(DNSServiceRef service)
+ {
+     m_services.removeIf([service] (auto& iterator) {
+@@ -121,11 +132,22 @@ static void registerMDNSNameCallback(DNSServiceRef service, DNSRecordRef record,
+ void NetworkMDNSRegister::registerMDNSName(WebCore::ScriptExecutionContextIdentifier documentIdentifier, const String& ipAddress, CompletionHandler<void(const String&, std::optional<WebCore::MDNSRegisterError>)>&& completionHandler)
+ {
+     auto name = makeString(WTF::UUID::createVersion4(), ".local"_s);
++#if PLATFORM(COCOA)
++    // A name announced on the local network leaves the Mac as a load does.
++    if (!BP::TicketGate::allowsNetwork(m_connection.get()))
++        return completionHandler(name, WebCore::MDNSRegisterError::Internal);
++#endif
+ 
+     m_registeredNames.add(name);
+     m_perDocumentRegisteredNames.ensure(documentIdentifier, [] {
+         return Vector<String>();
+     }).iterator->value.append(name);
++#if PLATFORM(COCOA)
++    // Behind an exit the name is not announced on this Mac's network: it stays in the process, where this
++    // connection's own lookups answer it, and nothing goes to mDNSResponder, which the network lock closes anyway.
++    if (!bp_sealed_route_allows_own_dial(sessionID().toUInt64()))
++        return completionHandler(name, std::nullopt);
++#endif
+ 
+     DNSServiceRef service;
+     auto iterator = m_services.find(documentIdentifier);
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkMDNSRegister.h
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkMDNSRegister.h
+@@ -83,6 +83,8 @@ public:
+ 
+ #if ENABLE_MDNS
+     void closeAndForgetService(DNSServiceRef);
++    // BrowserPilot: the session's network ended; every name this connection announced is withdrawn.
++    void bpUnregisterAll();
+ #endif
+ 
+     bool hasRegisteredName(const String&) const;
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCMonitor.cpp
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCMonitor.cpp
+@@ -47,6 +47,7 @@
+ #include <wtf/posix/SocketPOSIX.h>
+ 
+ #if PLATFORM(COCOA)
++#include <bp/BPSealedABI.h>
+ #include <pal/spi/cocoa/NetworkSPI.h>
+ #include <wtf/BlockPtr.h>
+ #include <wtf/darwin/DispatchExtras.h>
+@@ -256,10 +257,51 @@ void NetworkRTCMonitor::startUpdatingIfNeeded()
+ {
+ #if ASSERT_ENABLED
+     m_isStarted = true;
++#endif
++#if PLATFORM(COCOA)
++    if (bpSendHomeNetworks())
++        return;
+ #endif
+     NetworkRTCSharedMonitor::singleton().addListener(*this);
+ }
+ 
++#if PLATFORM(COCOA)
++// BrowserPilot: behind an exit the page is shown the profile's home network alone, one Wi-Fi
++// interface with its one private IPv4 address, never this Mac's interfaces, and no change of this Mac's networks
++// reaches it: the shared monitor is not listened to. Without a home address the list is empty. False for a direct
++// session, which is shown this Mac's networks as WebKit gives them.
++bool NetworkRTCMonitor::bpSendHomeNetworks()
++{
++    std::array<uint8_t, 4> home { };
++    uint8_t prefixLength = 0;
++    int networks = bp_sealed_home_network(m_rtcProvider->bpSession(), home.data(), &prefixLength);
++    if (networks < 0)
++        return false;
++    Vector<RTCNetwork> list;
++    RTCNetwork::IPAddress ipv4;
++    if (networks) {
++        in_addr address;
++        memcpySpan(asMutableByteSpan(address), std::span { home });
++        ipv4 = RTCNetwork::IPAddress { webrtc::IPAddress { address } };
++        // The network's address is masked here: WebKit's libwebrtc does not export webrtc::TruncateIP.
++        auto network = home;
++        for (unsigned i = 0; i < network.size(); ++i) {
++            unsigned bits = prefixLength > 8 * i ? std::min<unsigned>(8, prefixLength - 8 * i) : 0;
++            network[i] &= static_cast<uint8_t>(0xFF00 >> bits);
++        }
++        in_addr networkAddress;
++        memcpySpan(asMutableByteSpan(networkAddress), std::span { network });
++        auto prefix = RTCNetwork::IPAddress { webrtc::IPAddress { networkAddress } };
++        auto description = makeString("en0-"_s, static_cast<int>(prefixLength), "-"_s, String::fromLatin1(prefix.rtcAddress().ToString().c_str()));
++        Vector<RTCNetwork::InterfaceAddress> ips { RTCNetwork::InterfaceAddress { ipv4, webrtc::IPV6_ADDRESS_FLAG_NONE } };
++        list.append(RTCNetwork { "en0"_s, WTF::move(description), prefix, static_cast<int>(prefixLength), webrtc::ADAPTER_TYPE_WIFI, 1, 127, true, false, 0, WTF::move(ips) });
++    }
++    RTC_RELEASE_LOG("onNetworksChanged sent: the session's home network (%d)", networks);
++    protect(m_rtcProvider->connection())->send(Messages::WebRTCMonitor::NetworksChanged(list, ipv4, RTCNetwork::IPAddress { }), 0);
++    return true;
++}
++#endif
++
+ void NetworkRTCMonitor::stopUpdating()
+ {
+ #if ASSERT_ENABLED
+@@ -270,6 +312,11 @@ void NetworkRTCMonitor::stopUpdating()
+ 
+ void NetworkRTCMonitor::onNetworksChanged(const Vector<RTCNetwork>& networkList, const RTCNetwork::IPAddress& ipv4, const RTCNetwork::IPAddress& ipv6)
+ {
++#if PLATFORM(COCOA)
++    // This Mac's networks never reach a session behind an exit, whatever listens.
++    if (bp_sealed_home_network(m_rtcProvider->bpSession(), nullptr, nullptr) >= 0)
++        return;
++#endif
+     RTC_RELEASE_LOG("onNetworksChanged sent");
+     protect(m_rtcProvider->connection())->send(Messages::WebRTCMonitor::NetworksChanged(networkList, ipv4, ipv6), 0);
+ }
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCMonitor.h
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCMonitor.h
+@@ -78,6 +78,9 @@ public:
+ 
+ private:
+     void startUpdatingIfNeeded();
++#if PLATFORM(COCOA)
++    bool bpSendHomeNetworks();
++#endif
+ 
+     CheckedRef<NetworkRTCProvider> m_rtcProvider;
+ #if ASSERT_ENABLED
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCProvider.cpp
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCProvider.cpp
+@@ -25,6 +25,13 @@
+ 
+ #include "config.h"
+ #include "NetworkRTCProvider.h"
++#if PLATFORM(COCOA)
++#include "NetworkProcess/bp/RTCFront.h"
++#include "NetworkProcess/bp/TicketGate.h"
++#include <bp/BPSealedABI.h>
++#include <bp/Seal.h>
++#include <mach/mach_time.h>
++#endif
+ 
+ #if USE(LIBWEBRTC)
+ 
+@@ -76,6 +83,14 @@ NetworkRTCProvider::NetworkRTCProvider(NetworkConnectionToWebProcess& connection
+ #if PLATFORM(COCOA)
+     if (CheckedPtr session = downcast<NetworkSessionCocoa>(connection.networkSession()))
+         m_applicationBundleIdentifier = session->sourceApplicationBundleIdentifier().utf8();
++    m_bpSession = connection.sessionID().toUInt64();
++    // The attempts at this Mac or a local network its WebRTC is refused behind an exit go to the profile process
++    // through this process (NetworkProcess/bp/RTCFront).
++    if (CheckedPtr session = connection.networkSession())
++        BPRTCFront::attach(session->networkProcess());
++    m_bpGateWatch = bp_sealed_network_gate_watch(m_bpSession, [](void* context) {
++        static_cast<NetworkRTCProvider*>(context)->bpGateClosed();
++    }, this);
+ #endif
+ #if !RELEASE_LOG_DISABLED
+     LibWebRTCProvider::setRTCLogging(WebKit2LogWebRTC.state == WTFLogChannelState::On ? WTFLogLevel::Info : WTFLogLevel::Warning);
+@@ -96,6 +111,9 @@ NetworkRTCProvider::~NetworkRTCProvider()
+ 
+ void NetworkRTCProvider::close()
+ {
++#if PLATFORM(COCOA)
++    bp_sealed_network_gate_unwatch(std::exchange(m_bpGateWatch, 0));
++#endif
+     RTC_RELEASE_LOG("close");
+ 
+     protect(connection())->removeMessageReceiver(Messages::NetworkRTCProvider::messageReceiverName());
+@@ -133,6 +151,10 @@ void NetworkRTCProvider::sendToSocket(LibWebRTCSocketIdentifier identifier, std:
+     auto iterator = m_sockets.find(identifier);
+     if (iterator == m_sockets.end())
+         return;
++#if PLATFORM(COCOA)
++    if (!bpSends(identifier))
++        return;
++#endif
+     auto rtcAddress = address.rtcAddress();
+     if (isInvalidRTCAddress(rtcAddress)) {
+         RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::sendToSocket invalid address");
+@@ -156,6 +178,10 @@ void NetworkRTCProvider::setSocketOption(LibWebRTCSocketIdentifier identifier, i
+     auto iterator = m_sockets.find(identifier);
+     if (iterator == m_sockets.end())
+         return;
++#if PLATFORM(COCOA)
++    if (!bpSends(identifier))
++        return;
++#endif
+     iterator->second->setOption(option, value);
+ }
+ 
+@@ -204,8 +230,32 @@ void NetworkRTCProvider::createResolver(LibWebRTCResolverIdentifier identifier,
+     }
+ 
+     RefPtr connection = m_connection.get();
++#if PLATFORM(COCOA)
++    // A WebRTC name lookup leaves the Mac as a load does.
++    if (!connection || !BP::TicketGate::allowsNetwork(*connection)) {
++        protect(this->connection())->send(Messages::WebRTCResolver::ResolvedAddressError(1), identifier);
++        return;
++    }
++#endif
+     if (connection && protect(connection->mdnsRegister())->hasRegisteredName(address)) {
+         Vector<WebKit::WebRTCNetwork::IPAddress> ipAddresses;
++#if PLATFORM(COCOA)
++        // Behind an exit an own .local name is the home address the page was shown, never this Mac's.
++        std::array<uint8_t, 4> home { };
++        uint8_t prefixLength = 0;
++        int networks = bp_sealed_home_network(m_bpSession, home.data(), &prefixLength);
++        if (!networks) {
++            protect(this->connection())->send(Messages::WebRTCResolver::ResolvedAddressError(1), identifier);
++            return;
++        }
++        if (networks > 0) {
++            in_addr homeAddress;
++            memcpySpan(asMutableByteSpan(homeAddress), std::span { home });
++            ipAddresses.append(WebKit::WebRTCNetwork::IPAddress { webrtc::IPAddress { homeAddress } });
++            protect(this->connection())->send(Messages::WebRTCResolver::SetResolvedAddress(ipAddresses), identifier);
++            return;
++        }
++#endif
+         Ref rtcMonitor = m_rtcMonitor;
+         if (!rtcMonitor->ipv4().isUnspecified())
+             ipAddresses.append(rtcMonitor->ipv4());
+@@ -214,6 +264,26 @@ void NetworkRTCProvider::createResolver(LibWebRTCResolverIdentifier identifier,
+         protect(this->connection())->send(Messages::WebRTCResolver::SetResolvedAddress(ipAddresses), identifier);
+         return;
+     }
++#if PLATFORM(COCOA)
++    // Any other name goes to this Mac's resolver, past the session's exit: behind one it is asked at the exit through
++    // the relay's front instead, and without a front not at all.
++    if (!bp_sealed_route_allows_own_dial(connection->sessionID().toUInt64())) {
++        if (!BPRTCFront::hasFront(m_bpSession)) {
++            protect(this->connection())->send(Messages::WebRTCResolver::ResolvedAddressError(1), identifier);
++            return;
++        }
++        BPRTCFront::resolve(m_bpSession, address, [connection = m_connection, identifier](Vector<RTCNetwork::IPAddress>&& addresses) {
++            RefPtr protectedConnection = connection.get();
++            if (!protectedConnection)
++                return;
++            if (addresses.isEmpty())
++                protectedConnection->connection().send(Messages::WebRTCResolver::ResolvedAddressError(1), identifier);
++            else
++                protectedConnection->connection().send(Messages::WebRTCResolver::SetResolvedAddress(addresses), identifier);
++        });
++        return;
++    }
++#endif
+ 
+     WebCore::DNSCompletionHandler completionHandler = [connection = m_connection, identifier](auto&& result) {
+         ASSERT(isMainRunLoop());
+@@ -261,6 +331,46 @@ bool NetworkRTCProvider::webRTCInterfaceMonitoringViaNWEnabled() const
+     return connection && connection->webRTCInterfaceMonitoringViaNWEnabled();
+ }
+ 
++// Whether a WebRTC socket may be made: the ticket's gate holds on the main run loop, where the session lives.
++bool NetworkRTCProvider::bpAllowsNetwork()
++{
++    bool allowed = false;
++    callOnMainRunLoopAndWait([protectedThis = Ref { *this }, &allowed] {
++        RefPtr connection = protectedThis->m_connection.get();
++        allowed = connection && BP::TicketGate::allowsNetwork(*connection);
++    });
++    return allowed;
++}
++
++// A socket opened while the ticket held sends nothing after it ends: the gate is asked on this thread, without the main
++// run loop, before every send and option, and a refused socket is closed.
++bool NetworkRTCProvider::bpSends(LibWebRTCSocketIdentifier identifier)
++{
++    assertIsRTCNetworkThread();
++    if (bp_sealed_network_gate_allows(m_bpSession, mach_continuous_time(), bp_seal_check()))
++        return true;
++    RTC_RELEASE_LOG_ERROR("socket %" PRIu64 " is closed: its session's network has ended", identifier.toUInt64());
++    closeSocket(identifier);
++    return false;
++}
++
++// The session's gate closed (TicketGate::forget, on the main run loop): its announced names go now, and every socket
++// on the sockets' own thread.
++void NetworkRTCProvider::bpGateClosed()
++{
++#if ENABLE_MDNS
++    if (RefPtr connection = m_connection.get())
++        protect(connection->mdnsRegister())->bpUnregisterAll();
++#endif
++    callOnRTCNetworkThread([this, protectedThis = Ref { *this }] {
++        Vector<LibWebRTCSocketIdentifier> identifiers;
++        for (auto& socket : m_sockets)
++            identifiers.append(socket.first);
++        for (auto identifier : identifiers)
++            closeSocket(identifier);
++    });
++}
++
+ const String& NetworkRTCProvider::attributedBundleIdentifierFromPageIdentifier(WebPageProxyIdentifier pageIdentifier)
+ {
+     return m_attributedBundleIdentifiers.ensure(pageIdentifier, [protectedThis = Ref { *this }, pageIdentifier]() -> String {
+@@ -284,12 +394,23 @@ void NetworkRTCProvider::createUDPSocket(LibWebRTCSocketIdentifier identifier, c
+     }
+ 
+     auto rtcAddress = address.rtcAddress();
+-    if (isInvalidRTCAddress(rtcAddress)) {
+-        RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createUDPSocket invalid local address");
++    if (isInvalidRTCAddress(rtcAddress) || !bpAllowsNetwork()) {
++        RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createUDPSocket invalid local address or no network");
+         signalSocketIsClosed(identifier);
+         return;
+     }
+ 
++    // Behind an exit a datagram goes only through the relay's front, as SOCKS5 UDP; without a front that
++    // carries UDP, none goes.
++    if (!bp_sealed_route_allows_own_dial(m_bpSession)) {
++        if (!BPRTCFront::carriesUDP(m_bpSession)) {
++            RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createUDPSocket behind an exit without a front that carries UDP");
++            signalSocketIsClosed(identifier);
++            return;
++        }
++        addSocket(identifier, BPRTCFront::createUDPSocket(m_bpSession, pageIdentifier.toUInt64(), identifier, *this, rtcAddress, m_ipcConnection.copyRef()));
++        return;
++    }
+     auto socket = makeUnique<NetworkRTCUDPSocketCocoa>(identifier, *this, rtcAddress, m_ipcConnection.copyRef(), String(attributedBundleIdentifierFromPageIdentifier(pageIdentifier)), flags, WTF::move(domain));
+     addSocket(identifier, WTF::move(socket));
+ }
+@@ -304,12 +425,21 @@ void NetworkRTCProvider::createClientTCPSocket(LibWebRTCSocketIdentifier identif
+     }
+ 
+     auto rtcRemoteAddress = remoteAddress.rtcAddress();
+-    if (isInvalidRTCAddress(rtcRemoteAddress)) {
+-        RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createClientTCPSocket invalid remote address");
++    if (isInvalidRTCAddress(rtcRemoteAddress) || !bpAllowsNetwork()) {
++        RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createClientTCPSocket invalid remote address or no network");
+         signalSocketIsClosed(identifier);
+         return;
+     }
+ 
++    // Behind an exit a TCP socket goes only as a CONNECT through the relay's front (NetworkRTCTCPSocketCocoa).
++    // The home address is the page's own machine, which has no TCP candidate to reach, and this Mac
++    // and the local network are not behind the exit; an attempt at them goes to the profile's attempts log.
++    auto remoteHost = rtcRemoteAddress.ipaddr().IsNil() ? rtcRemoteAddress.hostname() : rtcRemoteAddress.ipaddr().ToString();
++    if (!bp_sealed_route_allows_own_dial(m_bpSession) && (!BPRTCFront::hasFront(m_bpSession) || BPRTCFront::refusesLocal(m_bpSession, pageIdentifier.toUInt64(), remoteHost, static_cast<uint16_t>(rtcRemoteAddress.port())))) {
++        RELEASE_LOG_ERROR(WebRTC, "NetworkRTCProvider::createClientTCPSocket behind an exit without a front, or to this Mac or a local network");
++        signalSocketIsClosed(identifier);
++        return;
++    }
+     auto socket = NetworkRTCTCPSocketCocoa::createClientTCPSocket(identifier, *this, rtcRemoteAddress, options, attributedBundleIdentifierFromPageIdentifier(pageIdentifier), flags, domain, m_ipcConnection.copyRef());
+     if (socket)
+         addSocket(identifier, WTF::move(socket));
+@@ -319,7 +449,9 @@ void NetworkRTCProvider::createClientTCPSocket(LibWebRTCSocketIdentifier identif
+ 
+ void NetworkRTCProvider::getInterfaceName(URL&& url, WebPageProxyIdentifier pageIdentifier, RTCSocketCreationFlags flags, WebCore::RegistrableDomain&& domain, CompletionHandler<void(String&&)>&& completionHandler)
+ {
+-    if (!url.protocolIsInHTTPFamily()) {
++    // The probe connects to the page's host by itself, past the session's exit and its ticket: it runs only where a
++    // load would reach the network and nothing is behind an exit. No name is what WebKit gives on a failure.
++    if (!url.protocolIsInHTTPFamily() || !bpAllowsNetwork() || !bp_sealed_route_allows_own_dial(m_bpSession)) {
+         completionHandler({ });
+         return;
+     }
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCProvider.h
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCProvider.h
+@@ -115,6 +115,10 @@ public:
+     void callOnRTCNetworkThread(Function<void()>&&);
+ 
+     IPC::Connection& connection() { return m_ipcConnection.get(); }
++#if PLATFORM(COCOA)
++    // BrowserPilot: the session whose route and relay front this connection's WebRTC follows.
++    uint64_t bpSession() const { return m_bpSession; }
++#endif
+ 
+     void closeSocket(WebCore::LibWebRTCSocketIdentifier);
+ 
+@@ -144,6 +148,13 @@ private:
+ 
+ #if PLATFORM(COCOA)
+     const String& attributedBundleIdentifierFromPageIdentifier(WebPageProxyIdentifier);
++    bool bpAllowsNetwork();
++    // Every send and option asks the session's gate first (any thread); refused, the socket closes. When the gate
++    // closes, every socket and announced name of this connection is closed with it.
++    bool bpSends(WebCore::LibWebRTCSocketIdentifier);
++    void bpGateClosed();
++    uint64_t m_bpSession { 0 };
++    uint64_t m_bpGateWatch { 0 };
+ #else
+     static webrtc::Thread& rtcNetworkThread();
+     void createSocket(WebCore::LibWebRTCSocketIdentifier, std::unique_ptr<webrtc::AsyncPacketSocket>&&, Socket::Type, Ref<IPC::Connection>&&);
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCTCPSocketCocoa.mm
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCTCPSocketCocoa.mm
+@@ -25,6 +25,7 @@
+ 
+ #import "config.h"
+ #import "NetworkRTCTCPSocketCocoa.h"
++#import "NetworkProcess/bp/RTCFront.h"
+ 
+ #if USE(LIBWEBRTC) && PLATFORM(COCOA)
+ 
+@@ -34,6 +35,7 @@
+ #include "RTCSocketCreationFlags.h"
+ #include <WebCore/STUNMessageParsing.h>
+ #include <pal/spi/cocoa/NetworkSPI.h>
++#include <bp/BPSealedABI.h>
+ #include <wtf/BlockPtr.h>
+ #include <wtf/NeverDestroyed.h>
+ #include <wtf/TZoneMallocInlines.h>
+@@ -102,6 +104,9 @@ static inline void processIncomingData(RetainPtr<nw_connection_t>&& nwConnection
+         nw_parameters_set_service_class(tcpTLS.get(), nw_service_class_interactive_video);
+     }
+ 
++    // BrowserPilot: behind an exit the connection is a CONNECT through the relay's SOCKS5 front, by name.
++    BPRTCFront::putOn(tcpTLS.get(), rtcProvider.bpSession());
++
+     return adoptNS(nw_connection_create(host.get(), tcpTLS.get()));
+ }
+ 
+@@ -148,8 +153,10 @@ static inline void processIncomingData(RetainPtr<nw_connection_t>&& nwConnection
+         }
+     }).get());
+ 
+-    processIncomingData(m_nwConnection.get(), [identifier = m_identifier, connection = m_connection.copyRef(), remoteAddress, isSTUN = m_isSTUN](Vector<uint8_t>&& buffer) mutable {
++    // BrowserPilot: each message's payload counts for the session's traffic counter, as a sent one does.
++    processIncomingData(m_nwConnection.get(), [identifier = m_identifier, connection = m_connection.copyRef(), remoteAddress, isSTUN = m_isSTUN, bpSession = rtcProvider.bpSession()](Vector<uint8_t>&& buffer) mutable {
+         return WebRTC::extractMessages(WTF::move(buffer), isSTUN ? WebRTC::MessageType::STUN : WebRTC::MessageType::Data, [&](auto data) {
++            bp_sealed_traffic_add(bpSession, data.size(), 0);
+             connection->send(Messages::LibWebRTCNetwork::SignalReadPacket { identifier, data, RTCNetwork::SocketAddress(remoteAddress), webrtc::TimeMicros(), WebRTCNetwork::EcnMarking::kNotEct }, 0);
+         });
+     });
+@@ -222,6 +229,7 @@ static inline void processIncomingData(RetainPtr<nw_connection_t>&& nwConnection
+     auto buffer = createMessageBuffer(data);
+     if (buffer.isEmpty())
+         return;
++    bp_sealed_traffic_add(m_rtcProvider->bpSession(), 0, data.size());
+ 
+     nw_connection_send(m_nwConnection.get(), makeDispatchData(WTF::move(buffer)).get(), NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, true, makeBlockPtr([identifier = m_identifier, connection = m_connection.copyRef(), options](_Nullable nw_error_t) {
+         connection->send(Messages::LibWebRTCNetwork::SignalSentPacket { identifier, options.packet_id, webrtc::TimeMillis() }, 0);
+--- a/Source/WebKit/NetworkProcess/webrtc/NetworkRTCUDPSocketCocoa.mm
++++ b/Source/WebKit/NetworkProcess/webrtc/NetworkRTCUDPSocketCocoa.mm
+@@ -33,6 +33,7 @@
+ #include "NetworkRTCUtilitiesCocoa.h"
+ #include "RTCSocketCreationFlags.h"
+ #include <WebCore/STUNMessageParsing.h>
++#include <bp/BPSealedABI.h>
+ #include <ifaddrs.h>
+ #include <net/if.h>
+ #include <pal/spi/cocoa/NetworkSPI.h>
+@@ -115,6 +116,8 @@ void NODELETE decrementPendingSendCount()
+     bool m_isClosed WTF_GUARDED_BY_LOCK(m_nwConnectionsLock) { false };
+     HashMap<webrtc::SocketAddress, Connection> m_nwConnections WTF_GUARDED_BY_LOCK(m_nwConnectionsLock);
+     std::optional<uint32_t> m_trafficClass;
++    // BrowserPilot: the session whose traffic counter takes this socket's datagrams.
++    uint64_t m_bpSession { 0 };
+ };
+ 
+ static dispatch_queue_t udpSocketQueueSingleton()
+@@ -235,6 +238,7 @@ static inline bool isNat64IPAddress(const webrtc::IPAddress& ip)
+     , m_sourceApplicationBundleIdentifier(rtcProvider.applicationBundleIdentifier())
+     , m_sourceApplicationAuditToken(rtcProvider.sourceApplicationAuditToken())
+     , m_attributedBundleIdentifier(WTF::move(attributedBundleIdentifier))
++    , m_bpSession(rtcProvider.bpSession())
+ {
+     auto parameters = adoptNS(nw_parameters_create_secure_udp(NW_PARAMETERS_DISABLE_PROTOCOL, NW_PARAMETERS_DEFAULT_CONFIGURATION));
+     {
+@@ -421,7 +425,8 @@ static inline void processUDPData(RetainPtr<nw_connection_t>&& nwConnection, Ref
+             connectionStateTracker->markAsStopped();
+     }).get());
+ 
+-    processUDPData(nwConnection, Ref  { connectionStateTracker }, 0, [identifier = m_identifier, connection = m_connection.copyRef(), remoteAddress](std::span<const uint8_t> message, WebRTCNetwork::EcnMarking ecn) mutable {
++    processUDPData(nwConnection, Ref  { connectionStateTracker }, 0, [identifier = m_identifier, connection = m_connection.copyRef(), remoteAddress, bpSession = m_bpSession](std::span<const uint8_t> message, WebRTCNetwork::EcnMarking ecn) mutable {
++        bp_sealed_traffic_add(bpSession, message.size(), 0);
+         connection->send(Messages::LibWebRTCNetwork::SignalReadPacket { identifier, message, RTCNetwork::SocketAddress(remoteAddress), webrtc::TimeMicros(), ecn }, 0);
+     });
+ 
+@@ -442,6 +447,7 @@ static inline void processUDPData(RetainPtr<nw_connection_t>&& nwConnection, Ref
+         }).iterator->value;
+     }();
+     connection.tracker->incrementPendingSendCount();
++    bp_sealed_traffic_add(m_bpSession, 0, data.size());
+ 
+     OSObjectPtr value = adoptOSObject(dispatch_data_create(data.data(), data.size(), nullptr, DISPATCH_DATA_DESTRUCTOR_DEFAULT));
+     nw_connection_send(connection.nwConnection.get(), value.get(), NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT, true, makeBlockPtr([identifier = m_identifier, ipcConnection = m_connection.copyRef(), connection, options](_Nullable nw_error_t error) mutable {
+--- a/Source/WebKit/Scripts/webkit/opaque_ipc_types.tracking.in
++++ b/Source/WebKit/Scripts/webkit/opaque_ipc_types.tracking.in
+@@ -99,6 +99,8 @@
+ [Legacy] AliasParam WebKit::CoreIPCNSURLRequestData::BodyParts Variant<WebKit::CoreIPCString, WebKit::CoreIPCData>
+ [NeedsReview] AliasParam WebKit::ProtocolProperties::AppPropertyValue Variant<bool, WebKit::CoreIPCNumber, WebKit::CoreIPCString, WebKit::CoreIPCData>
+ [NeedsReview] StructureParam WebKit::ProtocolProperties.appProperties HashMap<String, WebKit::ProtocolProperties::AppPropertyValue>
++[NotSentFromWebContent] StructureParam WebKit::FileSystemSyncAccessHandleInfo.sealedKey Vector<uint8_t>
++[NotSentFromWebContent] StructureParam WebKit::NetworkSessionCreationParameters.bpLayer Vector<uint8_t>
+ [Legacy] AliasParam WebKit::CoreIPCSecTrustData::ExceptionType Vector<std::pair<WebKit::CoreIPCString, Variant<WebKit::CoreIPCNumber, WebKit::CoreIPCData, bool>>>
+ [NeedsReview] AliasParam WebKit::CoreIPCSecTrustData::RevocationInfoSubDictValue Variant<WebKit::CoreIPCNumber, WebKit::CoreIPCData, WebKit::CoreIPCDate, bool>
+ [NeedsReview] AliasParam WebKit::CoreIPCSecTrustData::RevocationInfoSubDict Vector<std::pair<WebKit::CoreIPCString, WebKit::CoreIPCSecTrustData::RevocationInfoSubDictValue>>
+@@ -122,6 +124,10 @@
+ [Legacy] MessageParamReply WebPageProxy.ModelElementSizeDidChange result std::expected<MachSendRight, WebCore::ResourceError>
+ [Legacy] MessageParamReply UserMediaCaptureManagerProxy.TakePhoto result std::expected<std::pair<Vector<uint8_t>, String>, String>
+ [Legacy] MessageParam NetworkProcess.SetProxyConfigData proxyConfigurations Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>
++[NotSentFromWebContent] MessageParam NetworkProcessProxy.BPNetworkControl payload Vector<uint8_t>
++[NotSentFromWebContent] MessageParamReply NetworkProcessProxy.BPNetworkControl reply Vector<uint8_t>
++[NotSentFromWebContent] MessageParam NetworkProcess.BPControl payload Vector<uint8_t>
++[NotSentFromWebContent] MessageParamReply NetworkProcess.BPControl reply Vector<uint8_t>
+ [Legacy] StructureParam WebKit::HTTPBody::Element.data Variant<Vector<uint8_t>, WebKit::HTTPBody::Element::FileData, String>
+ [Legacy] StructureParam WebCore::SerializedPlatformDataCueValue::Data.value Variant<std::nullptr_t, RetainPtr<NSString>, RetainPtr<NSDate>, RetainPtr<NSNumber>, RetainPtr<NSData>>
+ [Legacy] StructureParam WebCore::BlobPart.m_dataOrURL Variant<Vector<uint8_t>, Ref<WebCore::SharedBuffer>, URL>
+--- a/Source/WebKit/Shared/EntryPointUtilities/Cocoa/XPCService/XPCServiceEntryPoint.mm
++++ b/Source/WebKit/Shared/EntryPointUtilities/Cocoa/XPCService/XPCServiceEntryPoint.mm
+@@ -161,6 +161,12 @@
+     if (!alwaysRunsAtBackgroundPriority.isEmpty())
+         extraInitializationData.add("always-runs-at-background-priority"_s, alwaysRunsAtBackgroundPriority);
+ 
++    // BrowserPilot: the network lock a profile behind an exit launched this process with
++    // (NetworkProcessProxy.cpp). Only named keys cross from the launch, and the process compiles its sandbox with it.
++    auto networkLock = xpcDictionaryGetString(extraDataInitializationDataObject.get(), "bp-network-lock"_s);
++    if (!networkLock.isEmpty())
++        extraInitializationData.add("bp-network-lock"_s, WTF::move(networkLock));
++
+     return true;
+ }
+ 
+--- a/Source/WebKit/Shared/FileSystemSyncAccessHandleInfo.h
++++ b/Source/WebKit/Shared/FileSystemSyncAccessHandleInfo.h
+@@ -28,6 +28,7 @@
+ #include "SharedFileHandle.h"
+ #include <WebCore/FileSystemSyncAccessHandleIdentifier.h>
+ #include <wtf/Markable.h>
++#include <wtf/Vector.h>
+ 
+ namespace WebKit {
+ 
+@@ -35,6 +36,8 @@ struct FileSystemSyncAccessHandleInfo {
+     Markable<WebCore::FileSystemSyncAccessHandleIdentifier> identifier;
+     IPC::SharedFileHandle handle;
+     uint64_t capacity { 0 };
++    // The key of this file alone when a sealed store holds it; empty otherwise.
++    Vector<uint8_t> sealedKey;
+ };
+ 
+ } // namespace WebKit
+--- a/Source/WebKit/Shared/FileSystemSyncAccessHandleInfo.serialization.in
++++ b/Source/WebKit/Shared/FileSystemSyncAccessHandleInfo.serialization.in
+@@ -24,4 +24,5 @@ struct WebKit::FileSystemSyncAccessHandleInfo {
+     Markable<WebCore::FileSystemSyncAccessHandleIdentifier> identifier;
+     IPC::SharedFileHandle handle;
+     uint64_t capacity;
++    Vector<uint8_t> sealedKey;
+ }
+--- a/Source/WebKit/Sources.txt
++++ b/Source/WebKit/Sources.txt
+@@ -219,6 +219,9 @@ Platform/IPC/FormDataReference.cpp
+ 
+ Shared/ActivityAssertion.cpp
+ Shared/AuxiliaryProcess.cpp
++Shared/bp/SealedStoreProbe.cpp @no-unify
++Shared/bp/SealedMediaKeys.cpp @no-unify
++Shared/bp/SealedSessionFields.cpp @no-unify
+ Shared/BlobDataFileReferenceWithSandboxExtension.cpp
+ Shared/CacheModel.cpp
+ Shared/ContextMenuContextData.cpp
+--- a/Source/WebKit/SourcesCocoa.txt
++++ b/Source/WebKit/SourcesCocoa.txt
+@@ -41,6 +41,11 @@ NetworkProcess/Classifier/WebResourceLoadStatisticsStore.cpp
+ 
+ NetworkProcess/Cookies/cocoa/CookieStorageCocoa.mm @nonARC
+ NetworkProcess/Cookies/cocoa/CookieStorageObserver.mm @nonARC
++NetworkProcess/bp/TicketGate.cpp @no-unify
++NetworkProcess/bp/SealedCacheBody.mm @no-unify
++NetworkProcess/bp/RTCFront.mm @no-unify
++NetworkProcess/bp/NetworkControl.cpp @no-unify
++UIProcess/bp/ProfileControl.cpp @no-unify
+ NetworkProcess/Cookies/mac/WebCookieManagerMac.mm @nonARC
+ 
+ NetworkProcess/CustomProtocols/Cocoa/LegacyCustomProtocolManagerCocoa.mm @nonARC
+--- a/Source/WebKit/UIProcess/API/Cocoa/WKWebsiteDataStore.mm
++++ b/Source/WebKit/UIProcess/API/Cocoa/WKWebsiteDataStore.mm
+@@ -33,6 +33,9 @@
+ #import "BaseBoardSPI.h"
+ #import "CompletionHandlerCallChecker.h"
+ #import "NetworkProcessProxy.h"
++#import "NetworkProcess/bp/TicketGate.h"
++#import "UIProcess/bp/ProfileControl.h"
++#import <bp/BPSealedABI.h>
+ #import "RestrictedOpenerType.h"
+ #import "SecurityFlagsController.h"
+ #import "ShouldGrandfatherStatistics.h"
+@@ -1216,6 +1219,131 @@ - (void)_synthesizeAppIsBackground:(BOOL)background
+     protect(protect(*_websiteDataStore)->networkProcess())->synthesizeAppIsBackground(background);
+ }
+ 
++// BrowserPilot: the profile process's answer to its network process's challenge, 32 bytes of MAC and the
++// lane, big-endian, then, for a store its two halves opened, its data key, branch and session number,
++// big-endian (52 bytes), then, behind an exit, the relay front's block and after it the home block; nil
++// answers nothing. Called on the main thread.
+++ (void)_bpSetChallengeResponder:(NSData * (^)(NSData *nonce, audit_token_t networkProcess))responder
++{
++    if (!responder)
++        return BP::setChallengeResponder(nullptr);
++    BP::setChallengeResponder([responder = makeBlockPtr(responder)](std::span<const uint8_t> nonce, const audit_token_t& networkProcess) -> std::optional<BP::ChallengeAnswer> {
++        RetainPtr answer = responder(toNSData(nonce).get(), networkProcess);
++        // The MAC and lane, then the store's key, then the relay front's block and the home block: each of
++        // a fixed length, so the length alone says which an answer carries.
++        size_t length = answer.get().length, keyed = 34 + BP::StoreKey::size;
++        auto knownTail = [](size_t tail) { return !tail || tail == BP::frontBlockSize || tail == BP::frontBlockSize + BP::homeBlockSize; };
++        bool hasKey = length >= keyed && knownTail(length - keyed);
++        if (!hasKey && (length < 34 || !knownTail(length - 34)))
++            return std::nullopt;
++        auto bytes = span(answer.get());
++        BP::ChallengeAnswer result;
++        std::ranges::copy(bytes.first(32), result.mac.begin());
++        result.lane = static_cast<uint16_t>((bytes[32] << 8) | bytes[33]);
++        if (hasKey)
++            result.storeKey = BP::StoreKey::decode(bytes.subspan(34, BP::StoreKey::size));
++        auto blocks = bytes.subspan(hasKey ? keyed : 34);
++        if (blocks.size() >= BP::frontBlockSize) {
++            result.front.emplace();
++            std::ranges::copy(blocks.first(BP::frontBlockSize), result.front->begin());
++        }
++        if (blocks.size() == BP::frontBlockSize + BP::homeBlockSize) {
++            result.home.emplace();
++            std::ranges::copy(blocks.last(BP::homeBlockSize), result.home->begin());
++        }
++        return result;
++    });
++}
++
++// A renewed ticket and its end for the store's sessions: kept for a network process launched again, and sent to the
++// one running, which takes it only after a new answer.
++- (void)_bpUpdateTicket:(NSString *)ticket end:(uint64_t)end
++{
++    Ref store = *_websiteDataStore;
++    auto directory = store->configuration().generalStorageDirectory();
++    auto stored = BP::storeTicket(directory);
++    stored.ticket = ticket;
++    stored.end = end;
++    BP::setStoreTicket(directory, WTF::move(stored));
++    if (RefPtr networkProcess = store->networkProcessIfExists())
++        BP::ProfileControl::updateTicket(*networkProcess, store->sessionID(), ticket, end);
++}
++
++// BrowserPilot: the network process's cut of the store as the sealed layer's bytes (BPSealedABI.h,
++// bp_sealed_store_cut); nil when it has no store or no network process runs. `final` is its last write.
++- (void)_bpStoreCut:(BOOL)final completionHandler:(void (^)(NSData *))completionHandler
++{
++    Ref store = *_websiteDataStore;
++    RefPtr networkProcess = store->networkProcessIfExists();
++    if (!networkProcess)
++        return completionHandler(nil);
++    BP::ProfileControl::storeCut(*networkProcess, store->sessionID(), final, [completionHandler = makeBlockPtr(completionHandler)](Vector<uint8_t>&& cut) {
++        completionHandler(cut.isEmpty() ? nil : toNSData(cut.span()).get());
++    });
++}
++
++// BrowserPilot: the passport that carries the network process's cut whose bytes hash to `digest` (the
++// SHA-256 of what _bpStoreCut: gave) is durable; the network process's tag tables then take what that cut described.
++- (void)_bpStoreCutDurable:(NSData *)digest
++{
++    Ref store = *_websiteDataStore;
++    if (RefPtr networkProcess = store->networkProcessIfExists())
++        BP::ProfileControl::storeCutDurable(*networkProcess, store->sessionID(), span(digest));
++}
++
++// BrowserPilot: what the store's session carried per hour, counted by its network process where its loads,
++// WebSockets and WebRTC sockets pass: @{ @"generation": the process's run as hex, @"hours": @{ hours since the epoch
++// as a string: @[ received, sent ] } }. nil when no network process runs or it gave no report.
++- (void)_bpTrafficCounts:(void (^)(NSDictionary *))completionHandler
++{
++    Ref store = *_websiteDataStore;
++    RefPtr networkProcess = store->networkProcessIfExists();
++    if (!networkProcess)
++        return completionHandler(nil);
++    BP::ProfileControl::trafficCounts(*networkProcess, store->sessionID(), [completionHandler = makeBlockPtr(completionHandler)](Vector<uint8_t>&& reply) {
++        std::array<uint8_t, BP_SEALED_TRAFFIC_GENERATION_BYTES> generation;
++        std::array<bp_sealed_traffic_hour, BP_SEALED_TRAFFIC_HOURS> hours;
++        size_t count = 0;
++        if (!bp_sealed_control_traffic_report_decode(bp_sealed_control_version(BP_SEALED_CONTROL_TRAFFIC_COUNTS), reply.span().data(), reply.size(), generation.data(), hours.data(), hours.size(), &count))
++            return completionHandler(nil);
++        RetainPtr byHour = adoptNS([[NSMutableDictionary alloc] initWithCapacity:count]);
++        for (auto& hour : std::span { hours }.first(count))
++            [byHour setObject:@[ @(hour.down), @(hour.up) ] forKey:[NSString stringWithFormat:@"%u", hour.hour]];
++        RetainPtr hex = adoptNS([[NSMutableString alloc] initWithCapacity:generation.size() * 2]);
++        for (auto byte : generation)
++            [hex appendFormat:@"%02x", byte];
++        completionHandler(@{ @"generation": hex.get(), @"hours": byHour.get() });
++    });
++}
++
++// BrowserPilot: the store's write right ended in this process (a final refusal from the server):
++// the network process's ends too. `completionHandler` runs once it did, or at once when no network process runs.
++- (void)_bpEndWriteRight:(void (^)(void))completionHandler
++{
++    Ref store = *_websiteDataStore;
++    RefPtr networkProcess = store->networkProcessIfExists();
++    if (!networkProcess)
++        return completionHandler();
++    BP::ProfileControl::endWriteRight(*networkProcess, store->sessionID(), [completionHandler = makeBlockPtr(completionHandler)] {
++        completionHandler();
++    });
++}
++
++// BrowserPilot: every network process this process launches from now on starts locked to these loopback
++// ports of the profile's relay, over TCP and, unless 0, the SOCKS5 front's one UDP port. NO when a network process
++// was launched without the lock already, another lock was asked for, or a port is not one: no process of this one is
++// then locked, and a session behind an exit reaches nothing.
+++ (BOOL)_bpLockNetworkToTCPPorts:(NSArray<NSNumber *> *)tcp udpPort:(uint16_t)udp
++{
++    Vector<uint16_t> ports;
++    for (NSNumber *port in tcp) {
++        if (![port isKindOfClass:NSNumber.class] || port.integerValue < 1 || port.integerValue > 65535)
++            return NO;
++        ports.append(port.unsignedShortValue);
++    }
++    return bp_sealed_network_lock_request(ports.span().data(), ports.size(), udp);
++}
++
+ - (pid_t)_networkProcessIdentifier
+ {
+     return protect(*_websiteDataStore)->networkProcess().processID();
+--- a/Source/WebKit/UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.h
++++ b/Source/WebKit/UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.h
+@@ -56,6 +56,10 @@ WK_CLASS_AVAILABLE(macos(10.13), ios(11.0))
+ // BrowserPilot: "<router address>;<TLS refusal ms>;<HTTP answer ms>". With it the network process answers the
+ // data store's requests to the local network as that home network does, and sends none of them.
+ @property (nonatomic, nullable, copy) NSString *localNetworkEmulation;
++// BrowserPilot, probe only: a sealed store's test data key (32 bytes) and session number. With both, the
++// store's databases, cookies and WebCrypto key are sealed on disk.
++@property (nonatomic, nullable, copy) NSData *bpProbeKey;
++@property (nonatomic) uint32_t bpProbeSsn;
+ @property (nonatomic, nullable, copy, setter=setHTTPProxy:) NSURL *httpProxy WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
+ @property (nonatomic, nullable, copy, setter=setHTTPSProxy:) NSURL *httpsProxy WK_API_AVAILABLE(macos(10.14.4), ios(12.2));
+ @property (nonatomic) BOOL deviceManagementRestrictionsEnabled WK_API_AVAILABLE(macos(10.15), ios(13.0));
+--- a/Source/WebKit/UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.mm
++++ b/Source/WebKit/UIProcess/API/Cocoa/_WKWebsiteDataStoreConfiguration.mm
+@@ -28,6 +28,14 @@
+ 
+ #import "TimeBasedEvictionMode.h"
+ #import "UnifiedOriginStorageLevel.h"
++#import "Shared/bp/SealedSessionFields.h"
++#import "Shared/bp/SealedStoreProbe.h"
++#import "Shared/bp/SealedMediaKeys.h"
++#import "NetworkProcess/bp/TicketGate.h"
++#import <bp/BPSealedABI.h>
++#import <bp/Seal.h>
++#import <wtf/FileSystem.h>
++#import <wtf/cocoa/SpanCocoa.h>
+ #import <WebCore/SecurityOriginData.h>
+ #import <WebCore/WebCoreObjCExtras.h>
+ #import <wtf/RetainPtr.h>
+@@ -324,6 +332,116 @@ - (void)setLocalNetworkEmulation:(NSString *)emulation
+     protect(_configuration.get())->setLocalNetworkEmulation(emulation);
+ }
+ 
++// The layer's fields of a configuration (WebsiteDataStoreConfiguration::bpLayer), read and written whole.
++static BP::ConfigurationFields bpFields(const WebKit::WebsiteDataStoreConfiguration& configuration)
++{
++    return BP::decodeConfigurationFields(configuration.bpLayer().span());
++}
++
++static void setBpFields(WebKit::WebsiteDataStoreConfiguration& configuration, const BP::ConfigurationFields& fields)
++{
++    configuration.setBpLayer(BP::encodeConfigurationFields(fields));
++}
++
++- (NSData *)bpProbeKey
++{
++    auto bytes = BP::bytesFromHex(bpFields(*_configuration).probeKey);
++    if (!bytes || bytes->isEmpty())
++        return nil;
++    return toNSData(bytes->span()).autorelease();
++}
++
++- (void)setBpProbeKey:(NSData *)key
++{
++    auto fields = bpFields(*_configuration);
++    fields.probeKey = BP::hexFromBytes(span(key));
++    setBpFields(*_configuration, fields);
++    [self bpStartProbe];
++}
++
++- (uint32_t)bpProbeSsn
++{
++    return bpFields(*_configuration).probeSsn;
++}
++
++- (void)setBpProbeSsn:(uint32_t)ssn
++{
++    auto fields = bpFields(*_configuration);
++    fields.probeSsn = ssn;
++    setBpFields(*_configuration, fields);
++    [self bpStartProbe];
++}
++
++// BrowserPilot: whether the store's sessions are sealed (only where the seal is the stub's), and the
++// ticket and its end, mach_continuous_time, they are made with. Kept by the store's folder (BP::setStoreTicket).
++- (void)setBpSealed:(BOOL)sealed
++{
++    auto directory = _configuration->generalStorageDirectory();
++    auto stored = BP::storeTicket(directory);
++    stored.sealed = sealed;
++    BP::setStoreTicket(directory, WTF::move(stored));
++}
++
++- (void)setBpTicket:(NSString *)ticket end:(uint64_t)end
++{
++    auto directory = _configuration->generalStorageDirectory();
++    auto stored = BP::storeTicket(directory);
++    stored.ticket = ticket;
++    stored.end = end;
++    BP::setStoreTicket(directory, WTF::move(stored));
++}
++
++// The profile process opens its own files of the store (the WebCrypto key, its databases) before any network process,
++// on lane 0.
++- (void)bpStartProbe
++{
++    Ref configuration = *_configuration;
++    auto fields = bpFields(*_configuration);
++    auto root = BP::startSealedStoreProbe(BP::sealedStoreProbe(fields.probeKey, fields.probeSsn, configuration->baseDataDirectory()), 0);
++    if (!root.isEmpty())
++        [self bpKeepMediaKeysOutside];
++}
++
++// BrowserPilot: the store at the configuration's folder starts in this process on lane 0 with the data key
++// its two halves opened, its branch and session number, before any persistent store exists; its network process gets
++// them from the handshake. NO when it did not start.
++- (BOOL)bpStartStoreWithKey:(NSData *)key branch:(NSData *)branch ssn:(uint32_t)ssn
++{
++    if (!BP_SEALED_ACCEPTED() || !BP::startSealedStore(_configuration->baseDataDirectory(), span(key), span(branch), ssn, 0))
++        return NO;
++    [self bpKeepMediaKeysOutside];
++    return YES;
++}
++
++// AVFoundation writes the media key store itself, where no layer reaches: a sealed session gives it a folder of its
++// own outside the profile for this open. Without that folder it gets none at all, never the profile's, and
++// the store is not made (bpStorageProblem).
++- (void)bpKeepMediaKeysOutside
++{
++    Ref configuration = *_configuration;
++    if (!BP::isSealedMediaKeysDirectory(configuration->mediaKeysStorageDirectory()))
++        configuration->setMediaKeysStorageDirectory(BP::sealedMediaKeysDirectory());
++}
++
++// BrowserPilot: nil when a store of this configuration may be made, otherwise the profile process's error code.
++// A persistent store of an engine whose seal is real is made only on its sealed store, started in this process; a
++// sealed store whose media keys got no folder of their own for this open is not made either.
++- (NSString *)bpStorageProblem
++{
++    Ref configuration = *_configuration;
++    if (!configuration->isPersistent())
++        return nil;
++    auto& directory = configuration->baseDataDirectory();
++    auto root = FileSystem::fileSystemRepresentation(directory);
++    const char* rootPath = directory.isEmpty() ? nullptr : root.legacyCStringPointer();
++    if (!bp_sealed_store_gate(rootPath, bp_seal_check(), false))
++        return @"PROFILE_STORAGE_NOT_SEALED";
++    bool sealed = rootPath && bp_sealed_store_gate(rootPath, true, false);
++    if (sealed && !BP::isSealedMediaKeysDirectory(configuration->mediaKeysStorageDirectory()))
++        return @"PROFILE_STORAGE_NOT_SEALED";
++    return nil;
++}
++
+ - (NSURL *)applicationCacheDirectory
+ {
+     return nil;
+--- a/Source/WebKit/UIProcess/DeviceIdHashSaltStorage.cpp
++++ b/Source/WebKit/UIProcess/DeviceIdHashSaltStorage.cpp
+@@ -28,6 +28,9 @@
+ 
+ #include "Logging.h"
+ #include "PersistencyUtils.h"
++#include <WebCore/SealedFileSystem.h>
++#include <pal/crypto/CryptoDigest.h>
++#include <wtf/HexNumber.h>
+ 
+ #include <WebCore/SharedBuffer.h>
+ #include <wtf/CryptographicallyRandomNumber.h>
+@@ -44,6 +47,52 @@ static constexpr unsigned deviceIdHashSaltStorageVersion { 1 };
+ static constexpr unsigned hashSaltSize { 48 };
+ static constexpr unsigned randomDataSize { hashSaltSize / 16 };
+ 
++// BrowserPilot: in a sealed store a salt's file is an immutable file of the store. WebKit names the file
++// by its salt; there the name is a one-way name of the salt, which the file holds as `bpSalt`: a salt in the clear would
++// let the device ids a site saw be matched to this folder.
++static constexpr uint64_t bpSealedSaltFileLimit = 64 * 1024;
++static constexpr auto bpSaltKey = "bpSalt"_s;
++
++static String bpSealedSaltFileName(const String& salt)
++{
++    auto digest = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
++    digest->addBytes(byteCast<uint8_t>("bp/device-salt-name/v1"_s.span8()));
++    auto text = salt.utf8();
++    digest->addBytes(byteCast<uint8_t>(text.span()));
++    auto hash = digest->computeHash();
++    // As long as a salt, so WebKit's own check of a name holds.
++    return toHexString(hash.span().first(hashSaltSize / 2));
++}
++
++// The file of `salt` in `directory`: WebKit's own name, or in a sealed store the salt's one-way name.
++static String bpSaltFilePath(const String& directory, const String& salt)
++{
++    auto path = FileSystem::pathByAppendingComponent(directory, salt);
++    return BP::SealedFileSystem::holds(path) ? FileSystem::pathByAppendingComponent(directory, bpSealedSaltFileName(salt)) : path;
++}
++
++static std::unique_ptr<KeyedDecoder> bpSealedSaltDecoder(const String& path)
++{
++    auto content = BP::SealedFileSystem::read(path, bpSealedSaltFileLimit);
++    return content ? KeyedDecoder::decoder(content->span()) : nullptr;
++}
++
++// writeToDisk, or in a sealed store the immutable file under the salt's one-way name with the salt inside.
++static bool bpWriteSaltFile(std::unique_ptr<KeyedEncoder>&& encoder, const String& directory, const String& salt)
++{
++    auto path = bpSaltFilePath(directory, salt);
++    if (!BP::SealedFileSystem::holds(path)) {
++        writeToDisk(WTF::move(encoder), WTF::move(path));
++        return true;
++    }
++    encoder->encodeString(bpSaltKey, salt);
++    auto data = encoder->finishEncoding();
++    if (data && BP::SealedFileSystem::write(path, data->span()))
++        return true;
++    RELEASE_LOG_ERROR(DiskPersistency, "DeviceIdHashSaltStorage: The sealed store did not take a salt's file");
++    return false;
++}
++
+ Ref<DeviceIdHashSaltStorage> DeviceIdHashSaltStorage::create(const String& deviceIdHashSaltStorageDirectory)
+ {
+     auto deviceIdHashSaltStorage = adoptRef(*new DeviceIdHashSaltStorage(deviceIdHashSaltStorageDirectory));
+@@ -131,17 +180,35 @@ void DeviceIdHashSaltStorage::loadStorageFromDisk(CompletionHandler<void(HashMap
+                 continue;
+             }
+ 
+-            auto decoder = createForFile(originPath);
++            // A sealed store's file is read only sealed. One without `bpSalt` is a file of the open folder that adopt
++            // sealed as it lay, still named by its salt: it is written again under the one-way name.
++            bool sealed = BP::SealedFileSystem::holds(originPath);
++            auto decoder = sealed ? bpSealedSaltDecoder(originPath) : createForFile(originPath);
+ 
+             if (!decoder) {
+                 RELEASE_LOG_ERROR(DiskPersistency, "DeviceIdHashSaltStorage: Impossible to access the file to restore the hash salt: '%s'", originPath.utf8().legacyCStringPointer());
+                 continue;
+             }
+ 
++            bool adopted = false;
++            if (sealed) {
++                String salt;
++                if (!decoder->decodeString(bpSaltKey, salt))
++                    adopted = true;
++                else if (salt.length() != hashSaltSize || bpSealedSaltFileName(salt) != deviceIdHashSalt) {
++                    RELEASE_LOG_ERROR(DiskPersistency, "DeviceIdHashSaltStorage: A sealed file does not lie under its salt's name");
++                    continue;
++                } else
++                    deviceIdHashSalt = WTF::move(salt);
++            }
++
+             auto hashSaltForOrigin = getDataFromDecoder(decoder.get(), WTF::move(deviceIdHashSalt));
+             if (!hashSaltForOrigin)
+                 continue;
+ 
++            if (adopted && bpWriteSaltFile(createEncoderFromData(*hashSaltForOrigin), m_deviceIdHashSaltStorageDirectory, hashSaltForOrigin->deviceIdHashSalt))
++                FileSystem::deleteFile(originPath);
++
+             auto origins = makeString(hashSaltForOrigin->documentOrigin.toString(), hashSaltForOrigin->parentOrigin.toString());
+             auto deviceIdHashSaltForOrigin = deviceIdHashSaltForOrigins.add(origins, WTF::move(hashSaltForOrigin));
+ 
+@@ -198,7 +265,7 @@ void DeviceIdHashSaltStorage::storeHashSaltToDisk(const HashSaltForOrigin& hashS
+ 
+     m_queue->dispatch([this, protectedThis = Ref { *this }, hashSaltForOrigin = hashSaltForOrigin.isolatedCopy()]() mutable {
+         auto encoder = createEncoderFromData(hashSaltForOrigin);
+-        writeToDisk(WTF::move(encoder), FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, hashSaltForOrigin.deviceIdHashSalt));
++        bpWriteSaltFile(WTF::move(encoder), m_deviceIdHashSaltStorageDirectory, hashSaltForOrigin.deviceIdHashSalt);
+     });
+ }
+ 
+@@ -258,7 +325,7 @@ void DeviceIdHashSaltStorage::deleteHashSaltFromDisk(const HashSaltForOrigin& ha
+     m_queue->dispatch([this, protectedThis = Ref { *this }, deviceIdHashSalt = hashSaltForOrigin.deviceIdHashSalt.isolatedCopy()]() mutable {
+         ASSERT(!RunLoop::isMain());
+ 
+-        String fileFullPath = FileSystem::pathByAppendingComponent(m_deviceIdHashSaltStorageDirectory, deviceIdHashSalt);
++        String fileFullPath = bpSaltFilePath(m_deviceIdHashSaltStorageDirectory, deviceIdHashSalt);
+         FileSystem::deleteFile(fileFullPath);
+     });
+ }
+--- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp
++++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.cpp
+@@ -26,6 +26,11 @@
+ #include "config.h"
+ #include "NetworkProcessProxy.h"
+ 
++#if PLATFORM(COCOA)
++#include "UIProcess/bp/ProfileControl.h"
++#include <bp/BPSealedABI.h>
++#endif
++
+ #include "APIContentRuleList.h"
+ #include "APICustomProtocolManagerClient.h"
+ #include "APIDataTask.h"
+@@ -312,6 +317,13 @@ void NetworkProcessProxy::getLaunchOptions(ProcessLauncher::LaunchOptions& launc
+ 
+     if (WebsiteDataStore::shouldMakeNextNetworkProcessLaunchFailForTesting())
+         launchOptions.shouldMakeProcessLaunchFailForTesting = true;
++#if PLATFORM(COCOA)
++    // BrowserPilot: a profile behind an exit locks every network process it launches to its relay's ports;
++    // the process compiles its sandbox with them (NetworkProcessMac.mm).
++    std::array<char, 128> lock { };
++    if (bp_sealed_network_lock_launch_value(lock.data(), lock.size()))
++        launchOptions.extraInitializationData.add<HashTranslatorASCIILiteral>("bp-network-lock"_s, String::fromLatin1(lock.data()));
++#endif
+ }
+ 
+ void NetworkProcessProxy::connectionWillOpen(IPC::Connection& connection)
+@@ -1728,6 +1740,22 @@ void NetworkProcessProxy::setWebProcessHasUploads(WebCore::ProcessIdentifier pro
+     });
+ }
+ 
++// The sealed layer's messages from the network process; the challenge's answer goes only to the
++// launch at the other end of this connection, as the kernel names it.
++void NetworkProcessProxy::bPNetworkControl(PAL::SessionID sessionID, uint32_t kind, uint32_t version, Vector<uint8_t>&& payload, CompletionHandler<void(Vector<uint8_t>&&)>&& reply)
++{
++#if PLATFORM(COCOA)
++    RefPtr connection = this->connection();
++    BP::ProfileControl::receive(*this, sessionID, kind, version, payload.span(), connection ? connection->getAuditToken() : std::nullopt, WTF::move(reply));
++#else
++    UNUSED_PARAM(sessionID);
++    UNUSED_PARAM(kind);
++    UNUSED_PARAM(version);
++    UNUSED_PARAM(payload);
++    reply({ });
++#endif
++}
++
+ void NetworkProcessProxy::testProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebPageProxyIdentifier pageID, CompletionHandler<void(bool)>&& reply)
+ {
+     RefPtr page = WebProcessProxy::webPage(pageID);
+--- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h
++++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.h
+@@ -101,6 +101,10 @@ struct ParentalControlsURLFilterParameters;
+ #endif
+ }
+ 
++namespace BP {
++struct ProfileControl;
++}
++
+ namespace WebKit {
+ 
+ class DownloadProxy;
+@@ -253,6 +257,9 @@ public:
+     void flushCookies(PAL::SessionID, CompletionHandler<void()>&&);
+ 
+     void testProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebPageProxyIdentifier, CompletionHandler<void(bool)>&&);
++    // BrowserPilot: the sealed layer's one message from the network process; UIProcess/bp/ProfileControl reads it.
++    void bPNetworkControl(PAL::SessionID, uint32_t kind, uint32_t version, Vector<uint8_t>&& payload, CompletionHandler<void(Vector<uint8_t>&&)>&&);
++    friend struct BP::ProfileControl;
+     void processHasUnresponseServiceWorker(WebCore::ProcessIdentifier);
+     void terminateIdleServiceWorkers(WebCore::ProcessIdentifier, CompletionHandler<void()>&&);
+ 
+--- a/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in
++++ b/Source/WebKit/UIProcess/Network/NetworkProcessProxy.messages.in
+@@ -33,6 +33,7 @@ messages -> NetworkProcessProxy WantsDispatchMessage {
+     DidBlockLoadToKnownTracker(WebKit::WebPageProxyIdentifier pageID, URL url)
+ 
+     TestProcessIncomingSyncMessagesWhenWaitingForSyncReply(WebKit::WebPageProxyIdentifier pageID) -> (bool handled) Synchronous
++    BPNetworkControl(PAL::SessionID sessionID, uint32_t kind, uint32_t version, Vector<uint8_t> payload) -> (Vector<uint8_t> reply) Synchronous
+     ProcessHasUnresponseServiceWorker(WebCore::ProcessIdentifier processIdentifier)
+ 
+     # Diagnostic messages logging
+--- a/Source/WebKit/UIProcess/WebsiteData/Cocoa/WebsiteDataStoreCocoa.mm
++++ b/Source/WebKit/UIProcess/WebsiteData/Cocoa/WebsiteDataStoreCocoa.mm
+@@ -56,6 +56,9 @@
+ #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
+ #import <wtf/text/MakeString.h>
+ #import <wtf/text/cf/StringConcatenateCF.h>
++#import "Shared/bp/SealedSessionFields.h"
++#import "Shared/bp/SealedStoreProbe.h"
++#import "NetworkProcess/bp/TicketGate.h"
+ #import <NetworkProcess/cocoa/NetworkSoftLink.h>
+ 
+ #if ENABLE(GPU_PROCESS)
+@@ -222,6 +225,13 @@ static String libraryRootDirectory()
+     parameters.networkSessionParameters.sourceApplicationBundleIdentifier = configuration().sourceApplicationBundleIdentifier();
+     parameters.networkSessionParameters.sourceApplicationSecondaryIdentifier = configuration().sourceApplicationSecondaryIdentifier();
+     parameters.networkSessionParameters.localNetworkEmulation = configuration().localNetworkEmulation();
++    auto bpTicket = BP::storeTicket(configuration().generalStorageDirectory());
++    auto bpConfiguration = BP::decodeConfigurationFields(configuration().bpLayer().span());
++    auto bpProbe = BP::sealedStoreProbe(bpConfiguration.probeKey, bpConfiguration.probeSsn, configuration().baseDataDirectory());
++    // A store this process started with the key its two halves opened: its network process gets the key from the handshake.
++    auto bpKeyed = bpProbe.isEmpty() ? BP::startedStoreRoot(configuration().baseDataDirectory()) : String { };
++    BP::SessionFields bpFields { WTF::move(bpProbe), bpTicket.sealed, WTF::move(bpTicket.ticket), bpTicket.end, WTF::move(bpKeyed) };
++    parameters.networkSessionParameters.bpLayer = BP::encodeSessionFields(bpFields);
+     parameters.networkSessionParameters.shouldLogCookieInformation = shouldLogCookieInformation;
+     parameters.networkSessionParameters.httpProxy = WTF::move(httpProxy);
+     parameters.networkSessionParameters.httpsProxy = WTF::move(httpsProxy);
+@@ -247,7 +257,8 @@ static String libraryRootDirectory()
+ 
+     createHandleFromResolvedPathIfPossible(FileSystem::parentPath(cookieFile), parameters.cookieStoragePathExtensionHandle);
+ 
+-    if (m_uiProcessCookieStorageIdentifier.isEmpty()) {
++    // A sealed session keeps its cookies in memory and in its snapshot; no cookie file is made for it.
++    if (m_uiProcessCookieStorageIdentifier.isEmpty() && bpFields.storeProbe.isEmpty() && bpFields.keyedStore.isEmpty()) {
+         auto utf8File = cookieFile.utf8();
+         RetainPtr url = adoptCF(CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, byteCast<UInt8>(utf8File.span()).data(), static_cast<CFIndex>(utf8File.length()), true));
+         RetainPtr cfCookieStorage = adoptCF(CFHTTPCookieStorageCreateFromFile(kCFAllocatorDefault, url.get(), nullptr));
+--- a/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
++++ b/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStore.cpp
+@@ -68,6 +68,7 @@
+ #include <WebCore/RegistrableDomain.h>
+ #include <WebCore/ResourceRequest.h>
+ #include <WebCore/SQLiteFileSystem.h>
++#include <WebCore/SealedFileSystem.h>
+ #include <WebCore/SearchPopupMenu.h>
+ #include <WebCore/SecurityOrigin.h>
+ #include <WebCore/SecurityOriginData.h>
+@@ -381,7 +382,7 @@ static std::pair<String, FileSystem::Salt> migrateMediaKeysStorageIfNecessary(co
+     static constexpr ASCIILiteral versionName = "v1"_s;
+     auto versionDirectory = FileSystem::pathByAppendingComponent(directory, versionName);
+     auto saltPath = FileSystem::pathByAppendingComponent(versionDirectory, "salt"_s);
+-    auto mediaKeysStorageSalt = valueOrDefault(FileSystem::readOrMakeSalt(saltPath));
++    auto mediaKeysStorageSalt = valueOrDefault(BP::SealedFileSystem::readOrMakeSalt(saltPath));
+ 
+     auto originDirectoryNames = FileSystem::listDirectory(directory);
+     // Migrate existing data to new version directory.
+--- a/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStoreConfiguration.cpp
++++ b/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStoreConfiguration.cpp
+@@ -154,6 +154,7 @@ Ref<WebsiteDataStoreConfiguration> WebsiteDataStoreConfiguration::copy() const
+     copy->m_sourceApplicationBundleIdentifier = this->m_sourceApplicationBundleIdentifier;
+     copy->m_sourceApplicationSecondaryIdentifier = this->m_sourceApplicationSecondaryIdentifier;
+     copy->m_localNetworkEmulation = this->m_localNetworkEmulation;
++    copy->m_bpLayer = this->m_bpLayer;
+     copy->m_httpProxy = this->m_httpProxy;
+     copy->m_httpsProxy = this->m_httpsProxy;
+     copy->m_deviceManagementRestrictionsEnabled = this->m_deviceManagementRestrictionsEnabled;
+--- a/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStoreConfiguration.h
++++ b/Source/WebKit/UIProcess/WebsiteData/WebsiteDataStoreConfiguration.h
+@@ -208,6 +208,11 @@ public:
+ 
+     const String& localNetworkEmulation() const LIFETIME_BOUND { return m_localNetworkEmulation; }
+     void setLocalNetworkEmulation(String&& emulation) { m_localNetworkEmulation = WTF::move(emulation); }
++
++    // BrowserPilot: the sealed layer's fields, encoded by its adapter (Shared/bp/SealedSessionFields.h).
++    const Vector<uint8_t>& bpLayer() const LIFETIME_BOUND { return m_bpLayer; }
++    void setBpLayer(Vector<uint8_t>&& fields) { m_bpLayer = WTF::move(fields); }
++    const String& baseDataDirectory() const LIFETIME_BOUND { return m_baseDataDirectory; }
+     
+ #if ENABLE(CONTENT_EXTENSIONS)
+     const String& resourceMonitorThrottlerDirectory() const LIFETIME_BOUND { return m_directories.resourceMonitorThrottlerDirectory; }
+@@ -347,6 +352,7 @@ private:
+     String m_sourceApplicationBundleIdentifier;
+     String m_sourceApplicationSecondaryIdentifier;
+     String m_localNetworkEmulation;
++    Vector<uint8_t> m_bpLayer;
+     String m_boundInterfaceIdentifier;
+     String m_dataConnectionServiceType;
+     URL m_httpProxy;
+--- a/Source/WebKit/WebKit.xcodeproj/project.pbxproj
++++ b/Source/WebKit/WebKit.xcodeproj/project.pbxproj
+@@ -123,6 +123,14 @@
+ /* End PBXAggregateTarget section */
+ 
+ /* Begin PBXBuildFile section */
++		B94211F70230045050AA8B30 /* SealedCacheBody.mm in Sources */ = {isa = PBXBuildFile; fileRef = B93E9196A3FD997E9377A00D /* SealedCacheBody.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
++		B925106CC6D8F58A9BAD86C1 /* SealedStoreProbe.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B943C4A7103E69E2FB31B16B /* SealedStoreProbe.cpp */; };
++		B9CE1B016369760E783A1FAB /* SealedMediaKeys.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B916A3D522CC43ABFE8237EE /* SealedMediaKeys.cpp */; };
++		B95EA1C0DE0000000000B001 /* TicketGate.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B95EA1C0DE0000000000B002 /* TicketGate.cpp */; };
++		B90DAFED977CAC7DE097E72A /* SealedSessionFields.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B9FF12D024352ACB128F3CDC /* SealedSessionFields.cpp */; };
++		B903EE277F76B54EC5A4FDE4 /* RTCFront.mm in Sources */ = {isa = PBXBuildFile; fileRef = B9A5C10A65E00C707022E12D /* RTCFront.mm */; };
++		B9C0471201A5E0C000000B01 /* NetworkControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B9C0471201A5E0C000000B02 /* NetworkControl.cpp */; };
++		B9C0471201A5E0C000000B03 /* ProfileControl.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B9C0471201A5E0C000000B04 /* ProfileControl.cpp */; };
+ 		005D158F18E4C4EB00734619 /* _WKFindDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 005D158E18E4C4EB00734619 /* _WKFindDelegate.h */; settings = {ATTRIBUTES = (Private, ); }; };
+ 		00B9661618E24CBA00CE1F88 /* APIFindClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9661518E24CBA00CE1F88 /* APIFindClient.h */; };
+ 		00B9661A18E25AE100CE1F88 /* FindClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 00B9661818E25AE100CE1F88 /* FindClient.h */; };
+@@ -3399,6 +3407,14 @@
+ /* End PBXCopyFilesBuildPhase section */
+ 
+ /* Begin PBXFileReference section */
++		B93E9196A3FD997E9377A00D /* SealedCacheBody.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = SealedCacheBody.mm; path = NetworkProcess/bp/SealedCacheBody.mm; sourceTree = SOURCE_ROOT; };
++		B943C4A7103E69E2FB31B16B /* SealedStoreProbe.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SealedStoreProbe.cpp; path = Shared/bp/SealedStoreProbe.cpp; sourceTree = SOURCE_ROOT; };
++		B916A3D522CC43ABFE8237EE /* SealedMediaKeys.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SealedMediaKeys.cpp; path = Shared/bp/SealedMediaKeys.cpp; sourceTree = SOURCE_ROOT; };
++		B95EA1C0DE0000000000B002 /* TicketGate.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = TicketGate.cpp; path = NetworkProcess/bp/TicketGate.cpp; sourceTree = SOURCE_ROOT; };
++		B9FF12D024352ACB128F3CDC /* SealedSessionFields.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = SealedSessionFields.cpp; path = Shared/bp/SealedSessionFields.cpp; sourceTree = SOURCE_ROOT; };
++		B9A5C10A65E00C707022E12D /* RTCFront.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = RTCFront.mm; path = NetworkProcess/bp/RTCFront.mm; sourceTree = SOURCE_ROOT; };
++		B9C0471201A5E0C000000B02 /* NetworkControl.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = NetworkControl.cpp; path = NetworkProcess/bp/NetworkControl.cpp; sourceTree = SOURCE_ROOT; };
++		B9C0471201A5E0C000000B04 /* ProfileControl.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = ProfileControl.cpp; path = UIProcess/bp/ProfileControl.cpp; sourceTree = SOURCE_ROOT; };
+ 		005D158E18E4C4EB00734619 /* _WKFindDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = _WKFindDelegate.h; sourceTree = "<group>"; };
+ 		00B9661518E24CBA00CE1F88 /* APIFindClient.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = APIFindClient.h; sourceTree = "<group>"; };
+ 		00B9661718E25AE100CE1F88 /* FindClient.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = FindClient.mm; sourceTree = "<group>"; };
+@@ -9987,6 +10003,14 @@
+ 		0867D691FE84028FC02AAC07 /* WebKit2 */ = {
+ 			isa = PBXGroup;
+ 			children = (
++				B93E9196A3FD997E9377A00D /* SealedCacheBody.mm */,
++				B943C4A7103E69E2FB31B16B /* SealedStoreProbe.cpp */,
++				B916A3D522CC43ABFE8237EE /* SealedMediaKeys.cpp */,
++				B95EA1C0DE0000000000B002 /* TicketGate.cpp */,
++				B9FF12D024352ACB128F3CDC /* SealedSessionFields.cpp */,
++				B9A5C10A65E00C707022E12D /* RTCFront.mm */,
++				B9C0471201A5E0C000000B02 /* NetworkControl.cpp */,
++				B9C0471201A5E0C000000B04 /* ProfileControl.cpp */,
+ 				DA97E4AC2B6BCCF20009E90B /* WebExtension.serialization.in */,
+ 				1A4F9769100E7B6600637A18 /* Configurations */,
+ 				C0CE729D1247E71D00BC0EC4 /* Derived Sources */,
+@@ -22649,6 +22673,14 @@
+ 				FA580B252DA64085005E4965 /* UnifiedSource146.cpp in Sources */,
+ 				FA580B262DA64085005E4965 /* UnifiedSource147.cpp in Sources */,
+ 				FA580B1C2DA64085005E4965 /* UnifiedSource148.cpp in Sources */,
++				B95EA1C0DE0000000000B001 /* TicketGate.cpp in Sources */,
++				B90DAFED977CAC7DE097E72A /* SealedSessionFields.cpp in Sources */,
++				B925106CC6D8F58A9BAD86C1 /* SealedStoreProbe.cpp in Sources */,
++				B9CE1B016369760E783A1FAB /* SealedMediaKeys.cpp in Sources */,
++				B94211F70230045050AA8B30 /* SealedCacheBody.mm in Sources */,
++				B903EE277F76B54EC5A4FDE4 /* RTCFront.mm in Sources */,
++				B9C0471201A5E0C000000B01 /* NetworkControl.cpp in Sources */,
++				B9C0471201A5E0C000000B03 /* ProfileControl.cpp in Sources */,
+ 				FA580B212DA64085005E4965 /* UnifiedSource149.cpp in Sources */,
+ 				FA580B232DA64085005E4965 /* UnifiedSource150.cpp in Sources */,
+ 				FA580B202DA64085005E4965 /* UnifiedSource151.cpp in Sources */,
+--- a/Source/WebKit/WebProcess/WebCoreSupport/WebFileSystemStorageConnection.cpp
++++ b/Source/WebKit/WebProcess/WebCoreSupport/WebFileSystemStorageConnection.cpp
+@@ -173,7 +173,7 @@ void WebFileSystemStorageConnection::createSyncAccessHandle(WebCore::FileSystemH
+         if (!result)
+             return completionHandler(convertToException(result.error()));
+ 
+-        completionHandler(WebCore::FileSystemStorageConnection::SyncAccessHandleInfo { *result->identifier, result->handle.release(), result->capacity });
++        completionHandler(WebCore::FileSystemStorageConnection::SyncAccessHandleInfo { *result->identifier, result->handle.release(), result->capacity, WTF::move(result->sealedKey) });
+     });
+ }
+ 

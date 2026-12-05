@@ -1,0 +1,41 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    name: store (macOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Core and suite
+        run: make -j4 test
+      - name: A sealed file opens with its key and is refused with another
+        run: |
+          make demo
+          printf 'hello from a sealed store\n' > "$RUNNER_TEMP/note.txt"
+          key=00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff
+          ./build/bp-seal-demo seal "$RUNNER_TEMP/store" "$RUNNER_TEMP/note.txt" $key
+          ./build/bp-seal-demo open "$RUNNER_TEMP/store" "$RUNNER_TEMP/store/note.txt.sealed" $key
+          ! ./build/bp-seal-demo open "$RUNNER_TEMP/store" "$RUNNER_TEMP/store/note.txt.sealed" ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+
+  go:
+    name: ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        module: [server/sealproto, tools/bp-store-inspect, tools/layer-manifest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+      - run: test -z "$(gofmt -l .)" && go vet ./... && go test ./...
+        working-directory: ${{ matrix.module }}
