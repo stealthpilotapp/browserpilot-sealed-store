@@ -5,7 +5,8 @@
  * The cut of a store's protected files: what this process wrote or opened of them, described at one
  * moment with the last nonce it gave before it, and the manifest the profile process composes from its own cut and the
  * network process's. A write of a protected file holds a ProtectedWrite from before its nonce until its bytes and their
- * description are in place, so a cut never sees a nonce whose write it does not describe.
+ * description are in place, so a cut never sees a nonce whose write it does not describe. What changes a database's
+ * files without a nonce (a truncation, a new WAL header, a WAL's removal) holds one too.
  *
  * Part of the layer's core: no WebKit type.
  */

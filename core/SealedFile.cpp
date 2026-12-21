@@ -3,6 +3,8 @@
 
 #include "SealedFile.h"
 
+#include "OpenNames.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
@@ -70,7 +72,11 @@ bool syncDirectoryOf(const std::string& path)
 
 bool isSealed(const std::string& path)
 {
-    return !!StoreSession::forPath(path);
+    // The person's downloads and the app's own open files lie in the profile's folder in the clear: reading one as the
+    // store's would give a page an empty file where it asked for the person's.
+    auto session = StoreSession::forPath(path);
+    auto fromRoot = session ? session->pathFromRoot(path) : std::nullopt;
+    return fromRoot && !openInStore(*fromRoot);
 }
 
 Writer::Writer(std::string path, std::string temporary, int fd, Bytes key, Bytes salt)

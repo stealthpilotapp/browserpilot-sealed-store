@@ -3,6 +3,7 @@
 
 #include "StoreFork.h"
 
+#include "OpenNames.h"
 #include "SealSession.h"
 #include "SealedFile.h"
 #include "SealedOPFS.h"
@@ -553,6 +554,11 @@ bool writeStore(const std::string& sourceRoot, const std::string& directory, Byt
             continue;
         if (!S_ISREG(info.st_mode))
             return failure = "The source store's " + path + (S_ISLNK(info.st_mode) ? " is a symbolic link" : " is not a file or a folder"), false;
+        // The person's downloads and the app's own files go as they are, whatever their names or bytes.
+        if (openInStore(path)) {
+            items.push_back({ path, Plan::Plain });
+            continue;
+        }
         if (leftOut(path))
             continue;
         if (auto item = classify(full, path))

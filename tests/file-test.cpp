@@ -187,6 +187,16 @@ void fileContract(const std::string& root)
     flipByte(altered, fileSize(altered) - 3);
     check(!BP::SealedFile::Reader::open(altered), "an altered last chunk does not open");
     check(!BP::SealedFile::isSealed("/tmp/elsewhere"), "a path outside the store is not sealed");
+    // A person's download and the app's own open files lie in the profile's folder in the clear, and stay theirs:
+    // a page given one gets its bytes, not an empty file.
+    check(!BP::SealedFile::isSealed(root + "/Downloads/photo.png"), "a download in the profile's folder is not sealed");
+    check(!BP::SealedFile::isSealed(root + "/Extensions/one/manifest.json"), "an extension's file is not sealed");
+    check(!BP::SealedFile::isSealed(root + "/environment.json"), "the app's own open file is not sealed");
+    check(BP::SealedFile::isSealed(root + "/Downloads.json"), "a file named like an open folder is sealed");
+    check(BP::SealedFile::isSealed(root + "/IndexedDB/v1/x/1.blob"), "a page's file is sealed");
+    // The extensions' storage is WebKit's SQLite databases, which bpvfs seals: the store's, not the app's.
+    check(BP::SealedFile::isSealed(root + "/Extensions/Storage/one/LocalStorage.db"), "an extension's storage is sealed");
+    check(!BP::SealedFile::isSealed(root + "/Extensions/Storage.plist"), "an extension's file named like the storage is not sealed");
 }
 
 // The reader's memory: it goes through a 200 MiB file in 1 MiB parts holding no more than its 16 chunks.

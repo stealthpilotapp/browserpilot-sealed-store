@@ -41,13 +41,14 @@ var storeKinds = map[string]string{
 }
 
 // What stays readable on purpose, as SPEC.md §9 lists it, by its place from the profile folder's top: the person's
-// downloads and extensions, the app's own records of what the profile did, and the store's own bookkeeping.
+// downloads and extensions, the app's own records of what the profile did, and the store's own bookkeeping. The
+// extensions' storage databases are the store's and start with its magic; WebKit's other files there are readable.
 var (
 	openFolders = []string{"Downloads/", "Extensions/", "Favicons/", "ContentRuleLists/", "DownloadThumbnails/"}
 	openFiles   = []string{
 		"environment.json", "sites.json", "visits.jsonl", "ban-review.json", "ban-review.json.damaged",
 		"Bookmarks.plist", "PageZoom.plist", "TabSearchUsage.plist", "Preview.json", "Sleep.json",
-		"local-network.json", "webrtc-journal.json", "manifest.json", "store.lock", ".DS_Store",
+		"local-network.json", "webrtc-journal.json", "manifest.json", "secrets.json", "store.lock", ".DS_Store",
 		"bp-staging/.bpfolders",
 	}
 	// The store's per-process bookkeeping, at any depth: SQLite counters of a process and its lock of a staging folder.

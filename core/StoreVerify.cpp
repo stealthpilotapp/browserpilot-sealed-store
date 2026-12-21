@@ -3,6 +3,7 @@
 
 #include "StoreVerify.h"
 
+#include "OpenNames.h"
 #include "SealSession.h"
 #include "SealedVFS.h"
 
@@ -217,7 +218,9 @@ public:
                         folders.push_back(place);
                     continue;
                 }
-                if (!relative || named.contains(*relative))
+                // The person's downloads and the app's own files are theirs whatever their bytes: a download that
+                // starts as a file of the store does is not one.
+                if (!relative || named.contains(*relative) || openInStore(*relative))
                     continue;
                 later([this, place, relative = *relative] {
                     if (auto kind = protectedKind(place))

@@ -5,6 +5,7 @@
 
 #include "CookieJarSnapshot.h"
 #include "IDBKeyCollation.h"
+#include "OpenNames.h"
 #include "SealSession.h"
 #include "SealedFile.h"
 #include "SealedOPFS.h"
@@ -119,18 +120,13 @@ bool companionOfDatabase(std::string_view name)
     return false;
 }
 
-// The files and folders the app keeps in a profile's folder and reads itself, in the clear in a sealed profile too:
-// the only content outside a page's places that stays open.
+// The files and folders the app keeps in a profile's folder and reads itself (OpenNames.h).
 bool appOwned(const std::vector<std::string>& parts)
 {
-    static constexpr std::string_view folders[] = { "Downloads", "Extensions", "Favicons", "ContentRuleLists", "DownloadThumbnails" };
-    static constexpr std::string_view files[] = { "Bookmarks.plist", "PageZoom.plist", "TabSearchUsage.plist", "environment.json", "visits.jsonl", "sites.json",
-        "ban-review.json", "ban-review.json.damaged", "manifest.json", "secrets.json", "local-network.json", "webrtc-journal.json", "Preview.json", "Sleep.json",
-        ".DS_Store" };
-    const auto& top = parts.front();
-    if (parts.size() > 1)
-        return std::find(std::begin(folders), std::end(folders), top) != std::end(folders);
-    return std::find(std::begin(files), std::end(files), top) != std::end(files);
+    std::string fromRoot;
+    for (const auto& part : parts)
+        fromRoot += (fromRoot.empty() ? "" : "/") + part;
+    return openInStore(fromRoot);
 }
 
 // Whether `name`, outside a page's places, is one of the sealed layer's own files: a sealed store's state, its files
@@ -147,19 +143,19 @@ bool sealedLayerName(const std::vector<std::string>& parts)
     return endsWith(name, ".bpt") || endsWith(name, ".bpt-new") || endsWith(name, ".bpt-held");
 }
 
-// What the open file at `path` (relative to the folder `root`) becomes; see StoreAdopt.h. A page's places decide first,
-// by WebKit's place alone: what a page writes (OPFS, Cache API, service-worker scripts, IndexedDB blobs) takes its
-// sealed file's plan whatever its name or bytes, and no name a page chose refuses the job. Outside them nothing is
-// copied in the clear but the app's own files and the person's downloads: every SQLite database is sealed through bpvfs,
-// whatever its name, and any other file is sealed as an immutable file.
+// What the open file at `path` (relative to the folder `root`) becomes; see StoreAdopt.h. The person's downloads and
+// the app's own files are theirs as they are, whatever their names or bytes. A page's places decide next, by WebKit's
+// place alone: what a page writes (OPFS, Cache API, service-worker scripts, IndexedDB blobs) takes its sealed file's
+// plan whatever its name or bytes, and no name a page chose refuses the job. Outside them nothing is copied in the
+// clear: every SQLite database is sealed through bpvfs, whatever its name, and any other file is sealed as an immutable
+// file, but in the extensions' storage, whose other files WebKit reads and writes in the clear in a sealed store too.
 Plan planOf(const std::string& root, const std::string& path, const Magic& magic)
 {
     auto parts = componentsOf(path);
     const auto& top = parts.front();
     const auto& name = parts.back();
     auto has = [&](std::string_view part) { return std::find(parts.begin(), parts.end() - 1, part) != parts.end() - 1; };
-    // The person's own files are theirs as they are, whatever their names or bytes.
-    if (top == "Downloads")
+    if (appOwned(parts))
         return Plan::Plain;
     if (top == "Origins" && has("FileSystem"))
         return Plan::OPFS;
@@ -188,11 +184,11 @@ Plan planOf(const std::string& root, const std::string& path, const Magic& magic
         return Plan::WebCrypto;
     if (magic.sqlite())
         return Plan::Database;
+    if (extensionStorage(path))
+        return Plan::Plain;
     // A database's name without SQLite's header holds no database (WebKit makes an empty one again).
     if (databaseName(name))
         return Plan::LeftOut;
-    if (appOwned(parts))
-        return Plan::Plain;
     return Plan::Blob;
 }
 
@@ -565,9 +561,10 @@ bool writeStore(const std::string& directory, ByteSpan targetKey, ByteSpan targe
         auto from = folders.read + "/" + item.path, to = folders.work + "/" + pathTo(item.path, item.plan);
         std::string why;
         // Each file goes on the side that continues it in later sessions, as a fork keeps its source's: the
-        // cookie snapshot and every database the network process opens on the network lane; the rest, with the two
-        // databases WebKit's UI process keeps, on lane 0. A network cut never replaces a record born on lane 0, so a
-        // database or snapshot born there would leave every passport of the first session refused and its close unclean.
+        // cookie snapshot and every database the network process opens on the network lane; the rest, with the
+        // databases WebKit's UI process keeps (profileProcessDatabase), on lane 0. A network cut never replaces a
+        // record born on lane 0, so a database or snapshot born there would leave every passport of the first session
+        // refused and its close unclean.
         bool network = item.plan == Plan::Jar || (item.plan == Plan::Database && !profileProcessDatabase(item.path));
         ForkNetworkWrites lane(network);
         bool copied = makeParent(to);

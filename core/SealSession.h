@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include "OpenNames.h"
 #include "SealCrypto.h"
 
 #include <array>
@@ -67,12 +68,13 @@ enum class StoreRole : uint8_t { Lane, Fork, Reader };
 // passport. The fork's session number has no network process, so this lane's nonces meet no other writer's.
 constexpr uint16_t forkNetworkLane = 1;
 
-// The two databases WebKit's UI process keeps itself (`relative` from the store's root): the profile process opens
-// them, never a network process, so adopt and fork bear them on lane 0 as any profile-process file. A store
-// born with them on a network lane still opens; the store check vouches for that birth below the cut.
+// The databases WebKit's UI process keeps itself (`relative` from the store's root): its two lists of sites and the
+// extensions' storage. The profile process opens them, never a network process, so adopt and fork bear them on lane 0
+// as any profile-process file. A store born with them on a network lane still opens; the store check vouches for that
+// birth below the cut.
 inline bool profileProcessDatabase(std::string_view relative)
 {
-    return relative == "EnhancedSecurity/EnhancedSecuritySites.db" || relative == "IsolatedSites/IsolatedSites.db";
+    return relative == "EnhancedSecurity/EnhancedSecuritySites.db" || relative == "IsolatedSites/IsolatedSites.db" || extensionStorage(relative);
 }
 
 // While one lives, this thread's encryptions in a fork's target take forkNetworkLane and its own counter: a fork

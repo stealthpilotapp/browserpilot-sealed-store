@@ -887,7 +887,9 @@ int mainWrite(sqlite3_file* file, const void* buffer, int amount, sqlite3_int64 
 int mainTruncate(sqlite3_file* file, sqlite3_int64 size)
 {
     auto* self = reinterpret_cast<File*>(file);
-    // After the last cut, or the write right's end, the main file stays as it is: a truncation takes no nonce.
+    // A truncation takes no nonce, so only the cut lock keeps it out of a cut, and the lane is asked about under it.
+    // After the last cut, or the write right's end, the main file stays as it is.
+    ProtectedWrite span;
     if (StoreSession::laneSpent())
         return SQLITE_IOERR_TRUNCATE;
     if (size % page) {
@@ -1096,10 +1098,10 @@ int walWrite(sqlite3_file* file, const void* buffer, int amount, sqlite3_int64 o
     auto& database = **self->database;
     auto* bytes = static_cast<const uint8_t*>(buffer);
     // A WAL header takes no nonce, yet a new one drops every frame before it: nothing of the WAL changes once the lane
-    // is spent.
+    // is spent, which is asked under the cut lock, as a final cut may spend it while this write waits.
+    ProtectedWrite span;
     if (StoreSession::laneSpent())
         return SQLITE_IOERR_WRITE;
-    ProtectedWrite span;
     Bytes out;
     out.reserve(static_cast<size_t>(amount));
     std::optional<std::pair<uint32_t, uint32_t>> newSalts;
@@ -1164,7 +1166,9 @@ int walWrite(sqlite3_file* file, const void* buffer, int amount, sqlite3_int64 o
 int walTruncate(sqlite3_file* file, sqlite3_int64 size)
 {
     auto* self = reinterpret_cast<File*>(file);
-    // After the last cut the WAL is what that cut described (mainFileControl): its frames are not cut off.
+    // After the last cut the WAL is what that cut described (mainFileControl): its frames are not cut off, nor while a
+    // cut describes them.
+    ProtectedWrite span;
     if (StoreSession::laneSpent())
         return SQLITE_IOERR_TRUNCATE;
     int result = self->real->pMethods->xTruncate(self->real, size);
@@ -1465,6 +1469,8 @@ std::shared_ptr<Database> openDatabase(const std::string& path, const std::share
         return nullptr;
     if (newFirstPage)
         database->table.set(1, newFirstPage->data());
+    // Before a cut can describe it: SQLite opens the WAL only at its first read.
+    database->readWAL();
     databases()[path] = database;
     registerDatabase(*session, path, [weak = std::weak_ptr<Database>(database)](bool sync, uint64_t cut) -> std::optional<ManifestFile> {
         auto open = weak.lock();
@@ -1563,7 +1569,10 @@ int vfsOpen(sqlite3_vfs*, sqlite3_filename name, sqlite3_file* file, int flags, 
 int vfsDelete(sqlite3_vfs*, const char* name, int syncDirectory)
 {
     std::string_view path(name ? name : "");
-    if (path.ends_with("-wal") && StoreSession::forPath(std::string(path)) && StoreSession::laneSpent())
+    if (!path.ends_with("-wal") || !StoreSession::forPath(std::string(path)))
+        return systemVFS()->xDelete(systemVFS(), name, syncDirectory);
+    ProtectedWrite span;
+    if (StoreSession::laneSpent())
         return SQLITE_IOERR_DELETE;
     return systemVFS()->xDelete(systemVFS(), name, syncDirectory);
 }

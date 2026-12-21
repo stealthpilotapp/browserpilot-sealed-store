@@ -13,14 +13,14 @@
  * folder whole and the next try writes everything again; a crash after it leaves a whole sealed store, whose activation
  * then removes `<dir>.adopt-old` and `<dir>.adopt-read` (Folders::Stage, as a fork's).
  *
- * What a file becomes. A page's places first, by WebKit's place alone, whatever the names or bytes a page gave:
+ * What a file becomes. The person's downloads and the app's own files (Bookmarks.plist, visits.jsonl, Extensions but
+ * its storage, …; OpenNames.h lists them) are copied as they are, whatever their names or bytes. Then a page's places,
+ * by WebKit's place alone, whatever the names or bytes a page gave:
  *   a file of an origin's FileSystem folder (OPFS)     → an OPFS file (BPOF1)
  *   every file of a CacheStorage folder, of a
  *   ServiceWorkers folder but its registrations'
  *   database, IndexedDB `<n>.blob`                    → an immutable file (BPBL1) at its final place
- *   Downloads                                          → copied as it is: the person's files
- * Outside them nothing stays in the clear but the app's own files (Bookmarks.plist, visits.jsonl, Extensions, …;
- * appOwned in StoreAdopt.cpp lists them):
+ * Outside them nothing stays in the clear:
  *   a file with SQLite's header, whatever its name     → a bpvfs database (VACUUM INTO a page layout with the cipher's
  *                                                       reserved bytes, then SQLite's backup), WAL commits included,
  *                                                       WebKit's IDBKEY collation on every connection
@@ -30,6 +30,8 @@
  *   WebCryptoMasterKey (32 bytes)                      → WebCryptoMasterKey.bpk (BPWK1)
  *   NetworkCache, MediaCache, HSTS, a database's WAL,
  *   shared memory and journal, cookie.db temporaries  → left out: caches WebKit fills again, or read through SQLite
+ *   any other file of the extensions' storage         → copied as it is: WebKit's own state of an extension, which
+ *                                                       it reads and writes in the clear in a sealed store too
  *   any other file (salts, origin files, WebKit's
  *   files no hook names)                               → an immutable file (BPBL1)
  * A sealed store's own file by name outside a page's places (store.bpstate, Cookies.bpjar, a tag table, …) refuses the

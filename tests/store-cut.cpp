@@ -463,6 +463,71 @@ void finalRace(const std::string& root)
     check(covered, "no lane-0 write lands between the final passport's cut and the spent lane");
 }
 
+// What changes a database's files without taking a nonce: each, asked for while the final cut holds the database already
+// described, leaves them as described. The second describer, after the database's in path order, is that moment.
+enum class LateChange { TruncateWAL, DeleteWAL, RestartWAL, TruncateMain };
+
+void lateChange(const std::string& root, LateChange change, const std::string& what)
+{
+    auto session = StoreSession::start(root, key(7), branch(), 9, 3);
+    if (!session || !BP::SealedVFS::install())
+        return check(false, what + ": the store starts");
+    auto path = root + "/a.sqlite3";
+    auto* db = openDatabase(path);
+    bool written = db && sqlite3_exec(db, "CREATE TABLE t(x); INSERT INTO t VALUES (randomblob(30000)); PRAGMA wal_checkpoint(TRUNCATE); INSERT INTO t VALUES (randomblob(9000));", nullptr, nullptr, nullptr) == SQLITE_OK;
+    sqlite3_file* main = nullptr;
+    sqlite3_file* wal = nullptr;
+    if (!written || sqlite3_file_control(db, "main", SQLITE_FCNTL_FILE_POINTER, &main) != SQLITE_OK || sqlite3_file_control(db, "main", SQLITE_FCNTL_JOURNAL_POINTER, &wal) != SQLITE_OK)
+        return check(false, what + ": a database with WAL frames");
+
+    Bytes mainBefore, walBefore;
+    std::atomic<bool> done { false };
+    int result = SQLITE_OK;
+    std::thread changer;
+    registerDatabase(*session, root + "/b.sqlite3", [&](bool, uint64_t) -> std::optional<ManifestFile> {
+        mainBefore = readFile(path);
+        walBefore = readFile(path + "-wal");
+        changer = std::thread([&] {
+            switch (change) {
+            case LateChange::TruncateWAL:
+                result = wal->pMethods->xTruncate(wal, 0);
+                break;
+            case LateChange::DeleteWAL: {
+                auto* vfs = sqlite3_vfs_find(BP::SealedVFS::vfsFor(path));
+                result = vfs->xDelete(vfs, (path + "-wal").c_str(), 0);
+                break;
+            }
+            case LateChange::RestartWAL: {
+                uint8_t header[32] = { };
+                result = wal->pMethods->xWrite(wal, header, sizeof header, 0);
+                break;
+            }
+            case LateChange::TruncateMain:
+                result = main->pMethods->xTruncate(main, 4096);
+                break;
+            }
+            done = true;
+        });
+        for (int wait = 0; !done && wait < 40; ++wait)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        ManifestFile other;
+        other.salt = Bytes(saltBytes, 1);
+        other.path = "b.sqlite3";
+        return other;
+    }, [](uint64_t) { });
+    auto cut = cutStore(*session, true);
+    if (changer.joinable())
+        changer.join();
+    auto* record = cut ? recordAt(cut->files, "a.sqlite3") : nullptr;
+    check(record && record->frames > 0 && result != SQLITE_OK && readFile(path) == mainBefore && readFile(path + "-wal") == walBefore,
+        what + " during the final cut is refused, and the files stay as the cut described them");
+}
+
+void lateWALTruncate(const std::string& root) { lateChange(root, LateChange::TruncateWAL, "a WAL truncation"); }
+void lateWALDelete(const std::string& root) { lateChange(root, LateChange::DeleteWAL, "a WAL's removal"); }
+void lateWALRestart(const std::string& root) { lateChange(root, LateChange::RestartWAL, "a new WAL header"); }
+void lateMainTruncate(const std::string& root) { lateChange(root, LateChange::TruncateMain, "a main file truncation"); }
+
 // A network process whose store never started gives an empty cut at the close, and nothing it starts later writes.
 void noStore(const std::string& root)
 {
@@ -643,6 +708,78 @@ int child(const std::function<void()>& part)
     int status = 0;
     waitpid(pid, &status, 0);
     return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
+}
+
+// A network lane's part up to its cut, the passport that carries the cut, and the lane told it is durable. The process
+// then ends without closing its database, whose WAL stays.
+bool laneThroughPassport(const std::string& folder, const std::string& root, uint16_t lane, bool final, const std::function<bool()>& part)
+{
+    int up[2], go[2];
+    if (pipe(up) || pipe(go))
+        return false;
+    auto cutFile = folder + "/cut-" + std::to_string(lane);
+    std::fflush(stdout);
+    pid_t pid = fork();
+    if (!pid) {
+        auto session = startNetwork(root, lane) && part() ? StoreSession::forRoot(root) : nullptr;
+        auto cut = session ? cutStore(*session, final) : std::nullopt;
+        auto bytes = cut ? encodeCut(*cut) : std::nullopt;
+        if (bytes) {
+            noteCutBytes(*session, cut->sequence, sha256(*bytes));
+            writeWhole(cutFile, *bytes);
+        }
+        char byte = bytes ? 1 : 0;
+        write(up[1], &byte, 1);
+        read(go[0], &byte, 1);
+        _exit(byte == 1 && bytes && cutDurable(*session, sha256(*bytes)) ? 0 : 1);
+    }
+    close(up[1]);
+    close(go[0]);
+    char byte = 0;
+    bool given = read(up[0], &byte, 1) == 1 && byte == 1;
+    byte = given && child([&] { check(compose(root, cutFile, lane, final), "a passport carries lane " + std::to_string(lane) + "'s cut"); }) == 0;
+    write(go[1], &byte, 1);
+    close(up[0]);
+    close(go[1]);
+    int status = 0;
+    waitpid(pid, &status, 0);
+    return byte == 1 && WIFEXITED(status) && !WEXITSTATUS(status);
+}
+
+// SQLite opens a database's main file at once and its WAL only at the first read. A profile closed between the two
+// closes cleanly with nothing written, so its next open finds the store its passport names.
+void closedBeforeWALOpen(const std::string& folder, bool readsFirst)
+{
+    std::string when = readsFirst ? "closed after the WAL's open" : "closed between the main file's open and the WAL's";
+    auto root = folder + "/store";
+    auto path = root + "/a.sqlite3";
+    mkdir(folder.c_str(), 0700);
+    mkdir(root.c_str(), 0700);
+    check(child([&] { check(compose(root, "", 0, false), "lane 0 writes the open's passport"); }) == 0, when + ": the open's passport");
+    check(laneThroughPassport(folder, root, 3, false, [&] {
+        auto* db = openDatabase(path);
+        return db && sqlite3_exec(db, "CREATE TABLE t(x); INSERT INTO t VALUES (randomblob(9000));", nullptr, nullptr, nullptr) == SQLITE_OK;
+    }), when + ": lane 3 leaves a database whose WAL holds frames");
+    auto mainBefore = readFile(path);
+    auto walBefore = readFile(path + "-wal");
+    check(laneThroughPassport(folder, root, 4, true, [&] {
+        sqlite3* db = nullptr;
+        return sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READWRITE, BP::SealedVFS::vfsFor(path)) == SQLITE_OK
+            && (!readsFirst || sqlite3_exec(db, "SELECT count(*) FROM t;", nullptr, nullptr, nullptr) == SQLITE_OK);
+    }), when + ": lane 4 opens the database and the profile closes");
+    check(walBefore.size() > 32 && readFile(path) == mainBefore && readFile(path + "-wal") == walBefore, when + ": lane 4 changed nothing on disk");
+    check(child([&] {
+        auto manifest = passportManifest(root);
+        auto* record = manifest ? recordAt(manifest->files, "a.sqlite3") : nullptr;
+        check(record && record->frames == (walBefore.size() - 32) / (24 + 4096),
+            when + ": the passport names the WAL's frames (" + (record ? std::to_string(record->frames) : "no record") + " of " + std::to_string((walBefore.size() - 32) / (24 + 4096)) + ")");
+    }) == 0, when + ": the last passport");
+    check(child([&] {
+        auto session = StoreSession::start(root, key(7), branch(), 10, 0);
+        char out[4096] = { };
+        long damaged = session && loadPassport(*session, readFile(root + "/" + passportFileName)) ? bp_sealed_store_verify(root.c_str(), true, out, sizeof out) : -2;
+        check(damaged == 0, when + ": the next open's exact check passes (" + std::to_string(damaged) + (damaged > 0 ? std::string(": ") + out : "") + ")");
+    }) == 0, when + ": the next open");
 }
 
 // Lane 3 writes a database and a cookie snapshot and is killed without a cut. With `afterPassport`, a cut of it is
@@ -1270,6 +1407,10 @@ int main(int argc, char** argv)
     std::string folder = argv[1];
     int network = runChild(networkLane, folder + "/network");
     network |= runChild(removalLane, folder + "/removal");
+    network |= runChild(lateWALTruncate, folder + "/late-wal-truncate");
+    network |= runChild(lateWALDelete, folder + "/late-wal-delete");
+    network |= runChild(lateWALRestart, folder + "/late-wal-restart");
+    network |= runChild(lateMainTruncate, folder + "/late-main-truncate");
     int profile = runChild(profileLane, folder + "/profile");
     profile |= runChild(noStore, folder + "/no-store");
     profile |= runChild(boundPassport, folder + "/bound-passport");
@@ -1279,6 +1420,8 @@ int main(int argc, char** argv)
         profile |= runChild(finalRace, folder + "/final-" + std::to_string(round));
     for (bool afterPassport : { false, true })
         profile |= g2::child([&] { g2::scenario(folder + (afterPassport ? "/g2-after" : "/g2-before"), afterPassport); });
+    for (bool readsFirst : { true, false })
+        profile |= g2::child([&] { g2::closedBeforeWALOpen(folder + (readsFirst ? "/closed-after-wal" : "/closed-before-wal"), readsFirst); });
     profile |= g2::child([&] { g2::lockBytePage(folder + "/lock-page"); });
     profile |= g2::child([&] { g2::stagedSingleFiles(folder + "/staged"); });
     profile |= g2::child([&] { g2::keptAnswers(folder + "/kept"); });

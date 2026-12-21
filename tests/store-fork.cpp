@@ -9,6 +9,7 @@
 // cover the first session after a fork and the faults a fork must fail on.
 
 #include "IDBKeyCollation.h"
+#include "OpenNames.h"
 #include "SealSession.h"
 #include "SealedFile.h"
 #include "SealedOPFS.h"
@@ -390,6 +391,14 @@ void copyKeyRows()
 
 // The source store, as a network process (lane 1) and the profile process (lane 0) of one session leave it at a clean
 // close: the network process's final cut, then lane 0's final passport naming both lanes' files.
+// A file that starts as a store's database does: the magic and a header's worth of bytes.
+Bytes lookingSealed()
+{
+    Bytes bytes { 'B', 'P', 'D', 'B', '1', 0, 0, 0 };
+    bytes.resize(4096, 0x5a);
+    return bytes;
+}
+
 void writeSourceLaneZero(const std::string& root, const std::string& networkCut)
 {
     auto session = StoreSession::start(root, sourceKey, sourceBranch, 7, 0);
@@ -430,6 +439,17 @@ void writeSourceLaneZero(const std::string& root, const std::string& networkCut)
     close(fd);
     check(written, "source: an OPFS file");
     writePlain(root + "/Downloads/a.txt", "a file the person downloaded");
+    // The person's and the app's files are theirs whatever their bytes or names: a download that starts as a store's
+    // database does, one named like a WAL, an extension's own file. The extensions' storage is the store's.
+    auto looks = lookingSealed();
+    writePlain(root + "/Downloads/looks-sealed.bin", std::string(looks.begin(), looks.end()));
+    writePlain(root + "/Downloads/notes-wal", "a download named like a WAL");
+    writePlain(root + "/Extensions/one/manifest.json", "an extension's own file");
+    fs::create_directories(root + "/Extensions/Storage/one");
+    auto storage = root + "/Extensions/Storage/one/LocalStorage.db";
+    bool stored = sqlite3_open_v2(storage.c_str(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, BP::SealedVFS::vfsFor(storage)) == SQLITE_OK
+        && sqlite3_exec(db, "CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES ('secret', 'an extension keeps');", nullptr, nullptr, nullptr) == SQLITE_OK;
+    check(stored && sqlite3_close(db) == SQLITE_OK, "source: an extension's storage, a database of the store");
     auto network = decodeCut(readFile(networkCut));
     PassportOpen open { 1, 1, sourceBranch, keyID, generation, wrapOf(sourceKey, sourceBranch) };
     auto composed = network ? composePassport(*session, open, 1, filled(16, 0x0f), network, 1, true, 0) : std::nullopt;
@@ -580,7 +600,7 @@ void forkWhole(const std::string& directory, std::function<void(uint64_t, uint64
         databases += file.kind == FileKind::Database;
         singles += file.kind != FileKind::Database;
     }
-    check(databases == 2 && singles == 4, "its manifest names both databases and the four files encrypted once");
+    check(databases == 3 && singles == 4, "its manifest names the three databases, an extension's storage among them, and the four files encrypted once");
     check(!writer->writeSingleFile(work + "/after", FileKind::WebCrypto, webCrypto), "after its final passport the fork writes nothing more");
     check(Fork::swap(directory) && Fork::stage(directory) == Fork::Stage::Written, "the new store takes the folder's name");
 }
@@ -596,13 +616,15 @@ void checkTarget(const std::map<std::string, Bytes>& source, const std::string& 
     auto target = snapshot(directory);
     size_t sameBytes = 0;
     for (auto& [path, bytes] : target) {
-        // The person's own files are copied as they are; a -shm or an empty WAL a reader leaves holds no content.
-        if (path.starts_with("Downloads/") || path.ends_with("-shm") || bytes.empty())
+        // The person's and the app's own files are copied as they are; a -shm or an empty WAL a reader leaves holds no content.
+        if (openInStore(path) || path.ends_with("-shm") || bytes.empty())
             continue;
         for (auto& [sourcePath, sourceBytes] : source)
             sameBytes += sourceBytes == bytes;
     }
     check(sameBytes == 0, "no file of the new store but the person's own is byte for byte a file of the source");
+    for (auto* open : { "Downloads/looks-sealed.bin", "Downloads/notes-wal", "Extensions/one/manifest.json" })
+        check(target.count(open) && source.count(open) && target.at(open) == source.at(open), std::string("the person's or the app's ") + open + " is copied as it is");
     // Header salts and branch: every protected file of the new store has a header the source's key does not take.
     auto sourceMAC = *storeKey(sourceKey, sourceBranch, StoreKind::HeaderMAC);
     auto targetMAC = *storeKey(targetKey, targetBranch, StoreKind::HeaderMAC);
@@ -716,9 +738,20 @@ void writeOpenFolder(const std::string& root)
     writePlain(root + "/cookie.db_tmp_123.dat", "a temporary of " + adoptMark);
     writePlain(root + "/Bookmarks.plist", "the app's own file");
     writePlain(root + "/Downloads/salt", "a download named salt " + adoptMark);
+    writeBytes(root + "/Downloads/looks-sealed.bin", lookingSealed());
+    writePlain(root + "/Downloads/notes-wal", "a download named like a WAL");
+    // An extension's own files are the app's; its storage is WebKit's, whose state file WebKit keeps in the clear.
+    writePlain(root + "/Extensions/open-extension/manifest.json", "an extension's own file");
+    writePlain(root + "/Extensions/Storage/open-extension/State.plist", "an extension's state as WebKit keeps it");
     // In a child: the system SQLite logs through os_log, which a child of a process that used it before its fork may
     // crash in (seen in the adopt rows, os_signpost after fork).
     check(!runChild([&] { plainDatabase(root + "/Downloads/kept.sqlite", "CREATE TABLE t(x); INSERT INTO t VALUES (1);", false); }), "open folder: a download that is a database");
+    check(!runChild([&] { plainDatabase(root + "/Extensions/open-extension/bundled.sqlite", "CREATE TABLE t(x); INSERT INTO t VALUES (1);", false); }),
+        "open folder: an extension's own file that is a database");
+    check(!runChild([&] {
+        plainDatabase(root + "/Extensions/Storage/open-extension/LocalStorage.db",
+            "PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0; CREATE TABLE kv(k TEXT, v TEXT); INSERT INTO kv VALUES ('secret', '" + adoptMark + "');", true);
+    }), "open folder: an extension's storage, its last commit in its WAL");
     // A database of a name no list knows, and a file of WebKit's no hook names: neither may stay in
     // the clear, so a file of an unknown name is judged by its bytes, never copied as it is.
     check(!runChild([&] { plainDatabase(root + "/ResourceLoadStatistics/Something.db", "CREATE TABLE t(x); INSERT INTO t VALUES ('" + adoptMark + "');", false); }),
@@ -1079,16 +1112,22 @@ void adoptWhole(const std::string& directory, std::function<void(uint64_t, uint6
     check(readFile(work + "/Downloads/salt") == readFile(directory + "/Downloads/salt") && readFile(work + "/Downloads/kept.sqlite") == readFile(directory + "/Downloads/kept.sqlite")
             && readFile(work + "/Bookmarks.plist") == readFile(directory + "/Bookmarks.plist"),
         "the person's downloads, even one named salt or a database, and the app's own files are copied as they are");
+    for (auto* open : { "Downloads/looks-sealed.bin", "Downloads/notes-wal", "Extensions/open-extension/manifest.json", "Extensions/open-extension/bundled.sqlite",
+             "Extensions/Storage/open-extension/State.plist" })
+        check(fs::exists(work + "/" + open) && readFile(work + "/" + open) == readFile(directory + "/" + open),
+            std::string(open) + ", the person's, the app's or WebKit's state of an extension, is copied as it is whatever its bytes or name");
+    check(databaseText(work + "/Extensions/Storage/open-extension/LocalStorage.db", "SELECT v FROM kv") == adoptMark,
+        "an extension's storage is a bpvfs database, its WAL's commit included");
     size_t plain = 0, sqliteHeaders = 0;
     const std::string header("SQLite format 3\0", 16);
     for (auto& [path, bytes] : snapshot(work)) {
-        if (path.starts_with("Downloads/"))
+        if (openInStore(path))
             continue;
         plain += containsMark(bytes);
         sqliteHeaders += std::search(bytes.begin(), bytes.end(), header.begin(), header.end()) != bytes.end();
     }
-    check(!plain, "no file of the sealed store but the person's downloads holds a site's data in the clear");
-    check(!sqliteHeaders, "no file of the sealed store but the person's downloads holds SQLite's header in the clear");
+    check(!plain, "no file of the sealed store but the person's and the app's holds a site's data in the clear");
+    check(!sqliteHeaders, "no file of the sealed store but the person's and the app's holds SQLite's header in the clear");
     check(databaseText(work + "/ResourceLoadStatistics/Something.db", "SELECT x FROM t") == adoptMark, "a database of an unknown name is a bpvfs database and reads back");
     auto unknown = BP::SealedFile::read(work + "/DeviceSalts/unknown-kind", 1 << 20);
     check(unknown && containsMark(*unknown), "a WebKit file no hook names is sealed as an immutable file and reads back");
@@ -1287,12 +1326,13 @@ void sessionAfterFork(const std::string& folder, const std::string& made)
         auto held = session ? heldManifest(*session) : std::nullopt;
         if (!held)
             return;
-        bool sides = held->files.size() == 6;
+        bool sides = held->files.size() == 7;
         for (auto& file : held->files) {
             bool network = file.path == "Cookies.bpj" || file.path == "HSTS.bphs" || file.path == "LocalStorage/site.sqlite3";
             sides = sides && file.birth.ssn == targetSsn && file.birth.lane == (network ? forkNetworkLane : 0);
         }
         check(sides, "after-fork: the cookies, HSTS and the network's database are born on the fork's network lane, the rest on lane 0");
+        check(databaseText(root + "/Extensions/Storage/one/LocalStorage.db", "SELECT v FROM kv") == "an extension keeps", "after-fork: an extension's storage reads back under the new key");
         check(held->hw.ssn == targetSsn && held->hw.lane == forkNetworkLane && held->hw.counter > 0, "after-fork: the fork's passport describes its network lane up to its last nonce");
         auto network = decodeCut(readFile(networkCut));
         PassportOpen open { 1, 1, targetBranch, keyID, generation, wrapOf(targetKey, targetBranch) };
@@ -1355,10 +1395,10 @@ void sessionAfterAdopt(const std::string& folder)
             return;
         bool sides = !held->files.empty();
         for (auto& file : held->files) {
-            bool network = file.path == "Cookies.bpjar" || file.path.ends_with(".sqlite3") || file.path.ends_with(".db");
+            bool network = file.path == "Cookies.bpjar" || ((file.path.ends_with(".sqlite3") || file.path.ends_with(".db")) && !profileProcessDatabase(file.path));
             sides = sides && file.birth.ssn == adoptSsn && file.birth.lane == (network ? forkNetworkLane : 0);
         }
-        check(sides, "after-adopt: the cookie snapshot and the databases are born on the adopt's network lane, the WebCrypto key on lane 0");
+        check(sides, "after-adopt: the cookie snapshot and the network's databases are born on the adopt's network lane, an extension's storage and the WebCrypto key on lane 0");
         check(held->hw.ssn == adoptSsn && held->hw.lane == forkNetworkLane && held->hw.counter > 0, "after-adopt: the adopt's passport describes its network lane up to its last nonce");
         auto network = decodeCut(readFile(networkCut));
         PassportOpen open { 1, 1, adoptBranch, keyID, generation, wrapOf(adoptKey, adoptBranch) };
@@ -1381,23 +1421,23 @@ void sessionAfterAdopt(const std::string& folder)
     check(!status, "after-adopt: the next open");
 }
 
-// The two databases WebKit's UI process keeps. A store born with them on the network lane exists, and a
-// write of the profile process's before the network process started made that process's start check refuse the whole
-// store (they are taken as the profile process's by their place, whatever their birth). Adopt and fork bear them
-// on lane 0 now; a store adopted with them on the network lane (`asBefore`) keeps opening; and a network lane's write at their place
+// The databases WebKit's UI process keeps: its two lists of sites (`relative` and `other` of the "profile-db" rows) and
+// the extensions' storage ("extension-db"). A store born with them on the network lane exists, and a write of the
+// profile process's before the network process started made that process's start check refuse the whole store (they
+// are taken as the profile process's by their place, whatever their birth). Adopt and fork bear them on lane 0 now; a
+// store adopted with them on the network lane (`asBefore`) keeps opening; and a network lane's write at their place
 // after the cut is damage, never a record the network process takes.
-void profileDatabases(const std::string& folder, bool asBefore)
+void profileDatabases(const std::string& folder, bool asBefore, const std::string& tag, const std::string& relative, const std::string& other)
 {
-    std::string name = asBefore ? "profile-db-0.29.3" : "profile-db";
+    std::string name = asBefore ? tag + "-before" : tag;
     auto made = folder + "/" + name + "-made";
     fs::create_directories(made);
     writeOpenFolder(made);
     runChild([&] {
-        plainDatabase(made + "/EnhancedSecurity/EnhancedSecuritySites.db", "PRAGMA journal_mode=WAL; CREATE TABLE sites(host TEXT); INSERT INTO sites VALUES ('a');", false);
+        plainDatabase(made + "/" + relative, "PRAGMA journal_mode=WAL; CREATE TABLE sites(host TEXT); INSERT INTO sites VALUES ('a');", false);
     });
     auto root = folder + "/adopt/" + name;
     copyTree(made, root);
-    const std::string relative = "EnhancedSecurity/EnhancedSecuritySites.db";
     auto database = root + "/" + relative;
     int status = runChild([&] {
         if (!asBefore)
@@ -1484,7 +1524,6 @@ void profileDatabases(const std::string& folder, bool asBefore)
     check(!crashCheck(adoptSsn + 2, answer) && answer.starts_with("0 "), name + ": the next open after a crash passes (" + answer + ")");
 
     // A network process writes at both places after the cut: the database made again, and the other one made new.
-    const std::string other = "IsolatedSites/IsolatedSites.db";
     status = runChild([&] {
         auto session = StoreSession::start(root, adoptKey, adoptBranch, adoptSsn + 3, 1);
         check(!!session && BP::SealedVFS::install() && verifyNetworkStart(*session).empty(), name + ": a later network process starts");
@@ -1793,8 +1832,10 @@ int main(int argc, char** argv)
 
     sessionAfterFork(folder, made);
     sessionAfterAdopt(folder);
-    profileDatabases(folder, false);
-    profileDatabases(folder, true);
+    for (bool asBefore : { false, true }) {
+        profileDatabases(folder, asBefore, "profile-db", "EnhancedSecurity/EnhancedSecuritySites.db", "IsolatedSites/IsolatedSites.db");
+        profileDatabases(folder, asBefore, "extension-db", "Extensions/Storage/extension/LocalStorage.db", "Extensions/Storage/extension/SyncStorage.db");
+    }
     forkWriteFaults(folder, made);
 
     std::printf("%s\n", failures ? "FAILED" : "all ok");

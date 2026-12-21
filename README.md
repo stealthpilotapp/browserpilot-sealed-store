@@ -57,16 +57,22 @@ The claim is exact, so it comes with everything it rests on and everything it do
 
 ## Check it yourself
 
-macOS with the Xcode command line tools is all the store needs; the Go tools need Go.
+macOS with the Xcode command line tools is all the store needs; the Go packages and tools need Go 1.24 or later.
 
 ```sh
 make test     # the core library and every test, each in its own folder under build/data
 ```
 
-The format's vectors in `tests/vectors/v1.json` are one file for three implementations: the C++ core runs them here, the server's Go package runs them in `server/sealproto`, and the app's JavaScript runs them in its own suite. A single changed byte makes them disagree. The rest of the suite covers the store: files sealed from their first byte, the header that names a file's place, a crash between any two durable steps, a copied folder, a fork, the write right, the cookie jar and HSTS snapshots, and a ticket's claims. None of it needs a key we hold.
+The format's vectors in `tests/vectors/v1.json` are one file for two implementations: the C++ core runs them here, and the server's Go package runs them in `server/sealproto`. Each runs the parts it implements, and between them every vector is run (`SPEC.md` §12 says which by which); one changed byte fails the run. The app's own code, in Go, leaves the store to the core; its suite checks one thing against these vectors, that it reads a store's state file as they write it. The rest of the suite here covers the store: files sealed from their first byte, the header that names a file's place, a crash between any two durable steps, a copied folder, a fork, the write right, the cookie jar and HSTS snapshots, and a ticket's claims. None of it needs a key we hold.
 
 ```sh
-cd server/sealproto && go test ./...
+(cd server/sealproto && go test ./...)
+```
+
+The envelope that carries a profile package's keys to another person's Macs (`SPEC.md` §7.6) is the Go package `key/envelope`, the same code the app seals and opens it with, and it needs only Go's standard library. Its vectors, in `key/envelope/testdata/vectors.json`, hold envelopes that are valid, damaged and forged, made by the format's first implementation, and the verdict on each:
+
+```sh
+(cd key/envelope && go test ./...)
 ```
 
 ### See it happen
@@ -116,6 +122,7 @@ codesign --verify --deep --strict "$HOME/Library/Application Support/app.stealth
 | `files/`, `hooks*.patch` | What the layer adds to WebKit, and the patch that calls it, one per supported WebKit version |
 | `seal/` | The seal's interface and the public stub |
 | `key/` | Your half of the key: how the app makes it, keeps it in the Keychain, derives from it and wraps it for a new Mac |
+| `key/envelope/` | The envelope of a profile package sent to another person: how the app seals the package's keys for the recipient's Macs, signs them and opens them, and the fingerprint people compare |
 | `server/sealproto/` | The rules our server applies to proofs, tickets, wrapped keys and store state; pure functions, no database or network |
 | `tests/` | The suite and the format's vectors |
 | `tools/` | `bp-store-inspect`, `layer-manifest`, `bp-seal-demo` |

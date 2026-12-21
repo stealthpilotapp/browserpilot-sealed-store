@@ -119,14 +119,14 @@ test, verifies tickets of a test server only, and opens nothing the production s
 
 | Primitive | Definition | Implementations |
 |---|---|---|
-| AES-256-GCM | NIST SP 800-38D, 12-byte nonce, 16-byte tag; output `ciphertext ‖ tag` | CommonCrypto `CCCryptorGCMOneshotEncrypt/Decrypt`; Go `crypto/cipher`; Node `crypto` |
+| AES-256-GCM | NIST SP 800-38D, 12-byte nonce, 16-byte tag; output `ciphertext ‖ tag` | CommonCrypto `CCCryptorGCMOneshotEncrypt/Decrypt`; Go `crypto/cipher` |
 | AES-256-XTS | IEEE 1619, 4096-byte or shorter data units | CommonCrypto `kCCModeXTS` |
-| HKDF-SHA256 | RFC 5869. An absent salt is 32 zero bytes | CommonCrypto `CCDeriveKey`; Go `crypto/hkdf`; Node `crypto.hkdfSync` |
-| HMAC-SHA256, SHA-256 | FIPS 198-1, FIPS 180-4 | CommonCrypto; Go; Node |
+| HKDF-SHA256 | RFC 5869. An absent salt is 32 zero bytes | CommonCrypto `CCDeriveKey`; Go `crypto/hkdf` |
+| HMAC-SHA256, SHA-256 | FIPS 198-1, FIPS 180-4 | CommonCrypto; Go `crypto/hmac`, `crypto/sha256` |
 | ECDH P-256 | The shared secret is the X coordinate (32 bytes), as RFC 5903 takes it | Security framework `kSecKeyAlgorithmECDHKeyExchangeStandard`; Go `crypto/ecdh` |
 | ECDSA P-256 (ES256) | JWS signatures, raw `r ‖ s` (64 bytes) | Security framework (process keys in the Secure Enclave); Go `crypto/ecdsa` |
-| X25519, Ed25519 | `.wmprofile` envelopes (§7.6) | Node `crypto` |
-| Random bytes | The system CSPRNG | `CCRandomGenerateBytes`, `SecRandomCopyBytes`; Go `crypto/rand`; Node `crypto.randomBytes` |
+| X25519, Ed25519 | `.wmprofile` envelopes (§7.6) | Go `crypto/ecdh`, `crypto/ed25519` |
+| Random bytes | The system CSPRNG | `CCRandomGenerateBytes`, `SecRandomCopyBytes`; Go `crypto/rand` |
 
 The core never falls back: a wrong input size or a failed authentication is a refusal.
 
@@ -773,9 +773,13 @@ roots.
 
 **Protected writes.** Every write of a protected file holds the process's cut lock shared from before it takes its
 nonce until its bytes are written and its description noted: a database page in the main file or the WAL, a database's
-first header and page, a file encrypted once. A **cut** takes the lock alone, reads the lane's last counter (`hw`),
+first header and page, a file encrypted once. A change that takes no nonce (a truncation of a main file or a WAL, a new
+WAL header, a WAL's removal) holds the lock the same way and is refused under it once the lane is spent, so no file
+changes between its description and the end of a final cut. A **cut** takes the lock alone, reads the lane's last counter (`hw`),
 describes every protected file the process wrote or opened, syncs each open database's main file and WAL, journals its
-tag table and holds the blocks as described (`.bpt-held`), then lets writes go.
+tag table and holds the blocks as described (`.bpt-held`), then lets writes go. A database's WAL is read when its main
+file opens, before a cut can describe it: SQLite opens the WAL itself only at its first read, and a cut between the two
+would name no frames for a WAL that has them.
 
 **The cut's bytes** (network process to profile process):
 
@@ -800,8 +804,10 @@ the kept records with lane 0's own cut over them:
 - a file it continues (same path and salt) keeps its birth; a file the kept manifest does not name was born, as a
   network nonce compared as 12 unsigned bytes, after the kept `hw` and not after the cut's.
 
-Anything else, and no passport is composed. A removal is noted when WebKit asks to delete a database and decided by the
-disk at each cut: a path still on disk keeps its record.
+Anything else, and no passport is composed. A removal is noted when WebKit asks to delete a database (WebCore's
+`SQLiteFileSystem::deleteDatabaseFile`, through which an extension's storage goes too) and decided by the disk at each
+cut: a path still on disk keeps its record. The profile process that clears a closed profile's data notes each database
+of the extensions' storage the same way before it removes it.
 
 **Final cut.** A final cut spends the lane after it: the process takes no nonce and makes no header again. At the close
 the profile process asks the network process for its final cut, writes the session's last passport with it, holding
@@ -841,8 +847,9 @@ refuses the whole store with `PROFILE_STORAGE_STALE`. A passport whose min_reade
   What passes becomes this process's (its record noted; a database's entries held beside its table until a later
   passport is durable).
 
-An entry that is neither a regular file nor a folder (a symbolic link, FIFO, device or socket) is damage; readers open
-with `O_NOFOLLOW`. A folder that cannot be read is damage. A store that does not pass is refused in that process: its
+A file of the person's or the app's (§9) is never judged by its bytes: a download that starts with a protected magic is
+the person's file. An entry that is neither a regular file nor a folder (a symbolic link, FIFO, device or socket) is
+damage; readers open with `O_NOFOLLOW`. A folder that cannot be read is damage. A store that does not pass is refused in that process: its
 lane is spent, its cuts give nothing, and no passport names what it would have written.
 
 When the person chooses to open without the damaged data, each damaged path is renamed `<name>.bpstale` with a
@@ -905,7 +912,9 @@ new. The source is read through an APFS clone (`<dir>.fork-read`) by a reader th
 the exact check against its own passport, so a transfer carries a store its sender closed cleanly. Every file is
 written again under D' in `<dir>.fork`: BPDB1 through SQLite's backup into bpvfs, BPBL1 and BPOF1 streamed into new
 files, BPCJ1, BPWK1, BPPX1 and BPHS1 read and written once, each protected file on the side (lane 0 or lane 1) its
-source record was born on; other regular files are copied as they are. Left out: `store.lock`, `store.bpstate`,
+source record was born on, but the databases WebKit's UI process keeps (`EnhancedSecurity/EnhancedSecuritySites.db`,
+`IsolatedSites/IsolatedSites.db` and the extensions' storage) always on lane 0; the person's and the app's files (§9)
+are copied as they are whatever their names or bytes, and so are other regular files. Left out: `store.lock`, `store.bpstate`,
 `store.bppass`, BPTT1, BPPS1, BPAF1, `bp-staging`, WAL, shared memory and journal files, tag tables and temporaries. A
 symbolic link, special file or a path component that is empty, `.` or `..` anywhere refuses the fork. The new store's
 first passport is written, final; the work folder must pass the exact check against it; then `<dir>` becomes
@@ -928,12 +937,12 @@ check. What a file becomes:
 |---|---|
 | a file of an origin's `FileSystem` folder | BPOF1 |
 | every file of a `CacheStorage` folder, of a `ServiceWorkers` folder but its registrations' database, IndexedDB `<digits>.blob` | BPBL1 at its final place |
-| `Downloads` | copied as it is |
-| a file with SQLite's header, whatever its name | BPDB1 (`VACUUM INTO` a 4096-byte, 32-reserved layout, then SQLite's backup into bpvfs), WebKit's IDBKEY collation on every connection |
+| `Downloads` and the app's own files (§9) | copied as they are, whatever their names or bytes |
+| a file with SQLite's header, whatever its name | BPDB1 (`VACUUM INTO` a 4096-byte, 32-reserved layout, then SQLite's backup into bpvfs), WebKit's IDBKEY collation on every connection; on lane 0 for the databases WebKit's UI process keeps (its two lists of sites, the extensions' storage), else on the network lane |
+| any other file of `Extensions/Storage` | copied as it is: WebKit keeps it in the clear in a sealed store too |
 | `cookie.db` | `Cookies.bpjar`, through CFNetwork's own reader |
 | `WebCryptoMasterKey` | `WebCryptoMasterKey.bpk` |
 | `NetworkCache`, `MediaCache`, `HSTS`, WAL, shared memory, journal, `cookie.db_tmp_*`, links, special files | left out |
-| the app's own files | stay readable (§9) |
 | any other file | BPBL1 |
 
 A sealed store's own file by name outside a page's places refuses the job.
@@ -1222,8 +1231,8 @@ envelope per pairing.
 
 ### 7.6 Profile packages for another person
 
-A `.wmprofile` package sent to another person carries its keys in a signed JSON envelope (`key/envelope.cjs`), in the
-recipient-key mode:
+A `.wmprofile` package sent to another person carries its keys in a signed JSON envelope, in the recipient-key mode.
+The Go package `key/envelope` is the code the app seals and opens it with:
 
 - A random 32-byte content key encrypts the package. For each recipient Mac (1 to 64, each named by
   `kid = hex(first 8 bytes of SHA-256(encPublic))`): an X25519 one-time key, a wrap key
@@ -1318,12 +1327,17 @@ has, and which; history, tabs, bookmarks and window snapshots; `.wmprofile` file
 
 What stays readable in a profile folder on purpose. This list is the one `tools/bp-store-inspect` holds; any other
 file that does not start with a store magic (§4.1), and is not SQLite's `-wal` or `-shm` beside a BPDB1 database, is a
-finding.
+finding. The layer itself takes no file of these folders, and none of these files, as the store's
+(`core/OpenNames.h`): a page given one, such as a download the person uploads, gets its bytes as they are; adopt and
+a fork copy them as they are, and the store's check passes them whatever their first bytes. The one exception is the
+extensions' storage, `Extensions/Storage/`: WebKit keeps an extension's storage, registered scripts and rules there in
+SQLite databases, which are the store's (BPDB1, written by the profile process on lane 0, removed only with the
+layer told, §5.7); WebKit's other files there, such as an extension's state, stay readable.
 
 | Entry | Matched | What it is |
 |---|---|---|
 | `Downloads/` | folder prefix | the person's downloaded files |
-| `Extensions/` | folder prefix | the profile's browser extensions |
+| `Extensions/` | folder prefix | the profile's browser extensions; in `Extensions/Storage/` only what is not a database |
 | `Favicons/` | folder prefix | site icons shown on tabs and bookmarks |
 | `ContentRuleLists/` | folder prefix | WebKit's compiled content rule lists of the app |
 | `DownloadThumbnails/` | folder prefix | thumbnails of downloaded files |
@@ -1339,6 +1353,7 @@ finding.
 | `local-network.json` | file at the top | the log of pages' refused local-network attempts |
 | `webrtc-journal.json` | file at the top | the log of the profile's WebRTC |
 | `manifest.json` | file at the top | the profile's record in the app |
+| `secrets.json` | file at the top | an imported profile's saved secrets, encrypted by the app, until the import takes them |
 | `store.lock` | file at the top | the store's lock, empty |
 | `.DS_Store` | file at the top | Finder's |
 | `bp-staging/.bpfolders` | file | the staging folders' bookkeeping |
@@ -1373,7 +1388,10 @@ core only through `core/include/bp/BPSealedABI.h`. They:
   processes; cookies into an in-memory store with the `Cookies.bpjar` snapshot; HSTS into CFNetwork's in-memory store
   with the `HSTS.bphs` snapshot; device-id salts under one-way names (§4.13).
 - **Removal.** Ask the core before WebKit removes, renames away or truncates a file of the store, and refuse it once
-  the process's lane is spent (§5.7); stop Intelligent Tracking Prevention from deleting first-party site data.
+  the process's lane is spent (§5.7); tell it when WebKit removes a database, an extension's storage included; stop
+  Intelligent Tracking Prevention from deleting first-party site data.
+- **Request bodies.** A file of the store in a request body (a Blob or File read back from IndexedDB, an OPFS file's
+  File) is sent as its content, read through the layer when the body's blobs are resolved, never as its bytes on disk.
 - **Sessions.** Carry the layer's fields in WebKit's session and data store parameters; add the two control messages
   (§6.7); admit a sealed session only through the ticket gate; end a held write right before a network process that
   outlives its profile process flushes anything.
@@ -1511,8 +1529,18 @@ How each implementation runs them:
 
 | Implementation | Runs | How |
 |---|---|---|
-| C++ core | every `crypto` vector and the state-file rules | `make test` (`build/tests/vectors-test tests/vectors/v1.json`) |
-| Go, `server/sealproto` | every vector | `cd server/sealproto && go test ./...` (reads `testdata/v1.json`, a link to the file) |
-| The app's JavaScript | every vector | the app's own suite, with the test ticket server's protocol code |
+| C++ core | every `crypto` vector but the pairing's (`pair_commit`, `pair_code`), and the rules of the state file, the manifest and the passport (`state_file`, `state_file_decode`, `manifest`, `manifest_decode`, `newer`, `passport`) | `make test` (`build/tests/vectors-test tests/vectors/v1.json`) |
+| Go, `server/sealproto` | every vector but the AES-XTS ones (`opfs_sector`, `opfs_length_cell`, `wal_header`, `wal_frame_header`), a mode Go's standard library does not have | `cd server/sealproto && go test ./...` (reads `testdata/v1.json`, a link to the file) |
+| The app, in Go | the `state_file` rule: it reads the branch, the root and the sequence from the bytes of each vector | the app's own suite |
 
 A single changed byte in any implementation makes it disagree with the file.
+
+The envelope of §7.6 has its own file, `key/envelope/testdata/vectors.json` (`"format": "envelope-vectors/v1"`), which
+`cd key/envelope && go test ./...` runs whole. The format's first implementation, in JavaScript, made it from test keys:
+
+- `open`: an envelope, the Mac that opens it, and what it learns or the code it is refused with;
+- `seal`: an input and the random bytes drawn, and the envelope they give, byte for byte;
+- `refusals`: inputs that are refused before anything is sealed;
+- `identity`: public keys with their identity hash and fingerprint;
+- `weak`: points with the verdict of each weak-key check;
+- `utf8`: byte strings and the UTF-16 code units they decode to.
